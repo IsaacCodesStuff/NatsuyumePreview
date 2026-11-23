@@ -46,7 +46,7 @@ fun PlaylistsSection() {
             artwork = R.drawable.heart_bookmark
         ),
         Playlist(
-            name = "Racist Chinese songs ASMP",
+            name = "Racist Chinese songs ASMR",
             songCount = 9,
             artwork = R.drawable.turquoise
         )
@@ -92,7 +92,7 @@ fun PlaylistsSection() {
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) { index ->
                 val playlist = playlists[index]
-                val cardShape = MaterialTheme.shapes.large
+                val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
 
                 Surface(
                     modifier = Modifier

@@ -1,5 +1,7 @@
 package ics.natsuyume.ui.screens.home.sections
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,39 +25,45 @@ import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
+import androidx.compose.ui.unit.sp
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
+import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
+import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.transitions.AlbumSharedKeys
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun AlbumsSection() {
-    data class Album(
-        val title: String,
-        val artist: String,
-        val songCount: Int,
-        val year: Int,
-        val artwork: Int
-    )
-
+fun AlbumsSection(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onAlbumClick: (Album) -> Unit
+) {
     val albums = listOf(
         Album(
+            id = "heart_bookmark",
             title = "heart bookmark",
             artist = "水瀬いのり",
             songCount = 7,
             year = 2024,
+            duration = "27:50",
             artwork = R.drawable.heart_bookmark
         ),
         Album(
+            id = "glow",
             title = "glow",
             artist = "水瀬いのり",
             songCount = 14,
             year = 2022,
+            duration = "1:02:34",
             artwork = R.drawable.glow
         ),
         Album(
+            id = "turquoise",
             title = "Turquoise",
             artist = "水瀬いのり",
             songCount = 8,
             year = 2025,
+            duration = "31:36",
             artwork = R.drawable.turquoise
         )
     )
@@ -100,7 +108,7 @@ fun AlbumsSection() {
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) { index ->
                 val album = albums[index]
-                val cardShape = MaterialTheme.shapes.large
+                val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
 
                 Surface(
                     modifier = Modifier
@@ -112,10 +120,29 @@ fun AlbumsSection() {
                     MediaCard(
                         title = album.title,
                         subtitle = album.artist,
-                        metadata = "${album.songCount} songs · ${album.year}",
+                        sharedMetadata = listOf(
+                            SharedMetadataItem(
+                                text = "${album.year}",
+                                sharedContentKey = AlbumSharedKeys.year(album.id)
+                            ),
+                            SharedMetadataItem(
+                                text = "${album.songCount} songs",
+                                sharedContentKey = AlbumSharedKeys.songCount(album.id)
+                            ),
+                            SharedMetadataItem(
+                                text = album.duration,
+                                sharedContentKey = AlbumSharedKeys.duration(album.id)
+                            )
+                        ),
                         artwork = album.artwork,
-                        onClick = {},
+                        albumId = album.id,
+                        onClick = {
+                            onAlbumClick(album)
+                        },
                         onPlayClick = {},
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        sharedContentKey = AlbumSharedKeys.artwork(album.id),
                         modifier = Modifier.fillMaxSize()
                     )
                 }

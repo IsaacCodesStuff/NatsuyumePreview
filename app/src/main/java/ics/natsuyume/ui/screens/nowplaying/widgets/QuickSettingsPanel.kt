@@ -1,4 +1,3 @@
-
 package ics.natsuyume.ui.screens.nowplaying.widgets
 
 import androidx.compose.foundation.background

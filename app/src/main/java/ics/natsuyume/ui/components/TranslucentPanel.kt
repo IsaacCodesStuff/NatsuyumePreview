@@ -1,4 +1,3 @@
-
 package ics.natsuyume.ui.components
 
 import androidx.compose.foundation.layout.Box

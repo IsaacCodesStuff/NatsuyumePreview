@@ -92,7 +92,7 @@ fun ArtistsSection() {
                 contentPadding = PaddingValues(horizontal = 16.dp)
             ) { index ->
                 val artist = artists[index]
-                val cardShape = MaterialTheme.shapes.large
+                val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
 
                 Surface(
                     modifier = Modifier

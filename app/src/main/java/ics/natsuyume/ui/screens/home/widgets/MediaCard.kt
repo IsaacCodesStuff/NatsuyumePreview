@@ -1,6 +1,12 @@
-
 package ics.natsuyume.ui.screens.home.widgets
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -27,30 +34,130 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import ics.natsuyume.R
 import ics.natsuyume.ui.artwork.ArtworkLoader
-import androidx.compose.runtime.remember
 import ics.natsuyume.ui.components.TranslucentPanel
+import ics.natsuyume.ui.transitions.AlbumSharedKeys
+
+data class SharedMetadataItem(
+    val text: String,
+    val sharedContentKey: String
+)
 
 @Composable
 fun MediaCard(
     title: String,
     subtitle: String? = null,
     artwork: Int,
+    albumId: String? = null,
     metadata: String? = null,
+    sharedMetadata: List<SharedMetadataItem> = emptyList(),
     onClick: () -> Unit,
     onPlayClick: () -> Unit,
+    sharedTransitionScope: SharedTransitionScope? = null,
+    animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    sharedContentKey: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val artworkCornerDp = animatedVisibilityScope
+        ?.transition
+        ?.animateDp(label = "albumArtworkCorner") { state ->
+            when (state) {
+                EnterExitState.Visible -> 24.dp
+                else -> 0.dp
+            }
+        }
+        ?.value ?: 24.dp
+
+    val artworkModifier = if (
+        sharedTransitionScope != null &&
+        animatedVisibilityScope != null &&
+        sharedContentKey != null
+    ) {
+        with(sharedTransitionScope) {
+            val sharedContentState = rememberSharedContentState(key = sharedContentKey)
+            Modifier
+                .fillMaxSize()
+                .sharedElement(
+                    sharedContentState = sharedContentState,
+                    animatedVisibilityScope = animatedVisibilityScope
+                )
+                .clip(RoundedCornerShape(artworkCornerDp))
+        }
+    } else {
+        Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(24.dp))
+    }
+
+    val titleSharedModifier =
+        if (
+            sharedTransitionScope != null &&
+            animatedVisibilityScope != null &&
+            albumId != null
+        ) {
+            with(sharedTransitionScope) {
+                Modifier.sharedBounds(
+                    sharedContentState = rememberSharedContentState(
+                        AlbumSharedKeys.title(albumId)
+                    ),
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+                    zIndexInOverlay = 2f
+                )
+            }
+        } else Modifier
+
+    val artistSharedModifier =
+        if (
+            sharedTransitionScope != null &&
+            animatedVisibilityScope != null &&
+            albumId != null
+        ) {
+            with(sharedTransitionScope) {
+                Modifier.sharedBounds(
+                    sharedContentState = rememberSharedContentState(
+                        AlbumSharedKeys.artist(albumId)
+                    ),
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+                    zIndexInOverlay = 2f
+                )
+            }
+        } else Modifier
+
+    val playButtonModifier = if (animatedVisibilityScope != null) {
+        with(animatedVisibilityScope) {
+            Modifier.animateEnterExit(
+                enter = fadeIn(
+                    animationSpec = tween(
+                        durationMillis = 350,
+                        delayMillis = 150
+                    )
+                ),
+                exit = fadeOut(
+                    animationSpec = tween(
+                        durationMillis = 200
+                    )
+                )
+            )
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier.clickable(onClick = onClick)
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
+            modifier = Modifier.fillMaxSize()
         ) {
             ArtworkLoader(
                 artwork = artwork,
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize()
+                modifier = artworkModifier
             )
 
             Box(
@@ -88,6 +195,7 @@ fun MediaCard(
                 ) {
                     Text(
                         text = title,
+                        modifier = titleSharedModifier,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -97,13 +205,56 @@ fun MediaCard(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
+                            modifier = artistSharedModifier,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
 
-                    if (metadata != null) {
+                    if (sharedMetadata.isNotEmpty()) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            sharedMetadata.forEachIndexed { index, item ->
+                                if (index > 0) {
+                                    Text(
+                                        text = " · ",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                val sharedModifier =
+                                    if (
+                                        sharedTransitionScope != null &&
+                                        animatedVisibilityScope != null
+                                    ) {
+                                        with(sharedTransitionScope) {
+                                            Modifier.sharedBounds(
+                                                sharedContentState = rememberSharedContentState(
+                                                    item.sharedContentKey
+                                                ),
+                                                animatedVisibilityScope = animatedVisibilityScope,
+                                                enter = fadeIn(),
+                                                exit = fadeOut(),
+                                                resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(),
+                                                zIndexInOverlay = 2f
+                                            )
+                                        }
+                                    } else Modifier
+
+                                Text(
+                                    text = item.text,
+                                    modifier = sharedModifier,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    } else if (metadata != null) {
                         Text(
                             text = metadata,
                             style = MaterialTheme.typography.labelSmall,
@@ -115,6 +266,7 @@ fun MediaCard(
                 }
 
                 Surface(
+                    modifier = playButtonModifier,
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                     tonalElevation = 3.dp

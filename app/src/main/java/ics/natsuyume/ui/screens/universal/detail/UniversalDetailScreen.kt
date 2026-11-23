@@ -1,0 +1,380 @@
+package ics.natsuyume.ui.screens.universal.detail
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetScaffoldState
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import ics.natsuyume.R
+import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.screens.universal.detail.widgets.AlbumTrack
+import ics.natsuyume.ui.screens.universal.detail.widgets.DetailActions
+import ics.natsuyume.ui.screens.universal.detail.widgets.DetailArtwork
+import ics.natsuyume.ui.screens.universal.detail.widgets.DetailBottomSheet
+import ics.natsuyume.ui.screens.universal.detail.widgets.DetailHeader
+import ics.natsuyume.ui.screens.universal.detail.widgets.DetailInformation
+import ics.natsuyume.ui.screens.universal.detail.widgets.TrackItem
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val glowTracks = listOf(
+    AlbumTrack(1, "sunrise glow (overture)", "水瀬いのり", "1:11", R.drawable.glow),
+    AlbumTrack(2, "僕らだけの鼓動", "水瀬いのり", "4:04", R.drawable.glow),
+    AlbumTrack(3, "We Are The Music", "水瀬いのり", "4:01", R.drawable.glow),
+    AlbumTrack(4, "風色Letter", "水瀬いのり", "4:38", R.drawable.glow),
+    AlbumTrack(5, "Starlight Museum", "水瀬いのり", "5:04", R.drawable.glow),
+    AlbumTrack(6, "Melty night", "水瀬いのり", "4:33", R.drawable.glow),
+    AlbumTrack(7, "ココロソマリ", "水瀬いのり", "4:50", R.drawable.glow),
+    AlbumTrack(8, "八月のスーベニア", "水瀬いのり", "5:11", R.drawable.glow),
+    AlbumTrack(9, "HELLO HORIZON", "水瀬いのり", "5:08", R.drawable.glow),
+    AlbumTrack(10, "REAL-EYES", "水瀬いのり", "4:09", R.drawable.glow),
+    AlbumTrack(11, "パレオトピア", "水瀬いのり", "3:14", R.drawable.glow),
+    AlbumTrack(12, "心つかまえて", "水瀬いのり", "4:35", R.drawable.glow),
+    AlbumTrack(13, "僕らは今", "水瀬いのり", "6:27", R.drawable.glow),
+    AlbumTrack(14, "glow", "水瀬いのり", "5:14", R.drawable.glow)
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun UniversalDetailScreen(
+    album: Album,
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    albumTransitionState: SeekableTransitionState<Boolean>,
+    sharedContentKey: String,
+    onBack: () -> Unit,
+    onPlay: () -> Unit = {},
+    onShuffle: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    val bottomSheetState = rememberBottomSheetState(
+        initialValue = SheetValue.PartiallyExpanded,
+        enabledValues = setOf(
+            SheetValue.PartiallyExpanded,
+            SheetValue.Expanded
+        )
+    )
+
+    val scaffoldState = rememberBottomSheetScaffoldState(
+        bottomSheetState = bottomSheetState
+    )
+
+    var currentTrackNumber by remember {
+        mutableIntStateOf(2)
+    }
+
+    var dragDistanceX by remember {
+        mutableFloatStateOf(0f)
+    }
+
+    var isDragging by remember {
+        mutableStateOf(false)
+    }
+
+    val scope = rememberCoroutineScope()
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .pointerInput(albumTransitionState) {
+                detectHorizontalDragGestures(
+                    onHorizontalDrag = { change, dragAmount ->
+                        if (dragAmount > 0f || dragDistanceX > 0f) {
+                            change.consume()
+
+                            if (!isDragging) {
+                                isDragging = true
+                            }
+
+                            dragDistanceX = (dragDistanceX + dragAmount)
+                                .coerceAtLeast(0f)
+
+                            val progress = (
+                                    dragDistanceX / size.width
+                                    ).coerceIn(0f, 1f)
+
+                            scope.launch {
+                                albumTransitionState.seekTo(
+                                    fraction = progress,
+                                    targetState = false
+                                )
+                            }
+                        }
+                    },
+                    onDragEnd = {
+                        if (!isDragging) return@detectHorizontalDragGestures
+
+                        isDragging = false
+
+                        val dismissalThreshold = size.width * 0.25f
+                        val shouldDismiss = dragDistanceX >= dismissalThreshold
+
+                        dragDistanceX = 0f
+
+                        scope.launch {
+                            albumTransitionState.animateTo(
+                                targetState = !shouldDismiss,
+                                animationSpec = tween(300)
+                            )
+
+                            if (shouldDismiss) {
+                                onBack()
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        dragDistanceX = 0f
+
+                        scope.launch {
+                            albumTransitionState.animateTo(
+                                targetState = true,
+                                animationSpec = tween(300)
+                            )
+                        }
+                    }
+                )
+            }
+    ) {
+        val density = LocalDensity.current
+
+        val layoutHeightPx = with(density) {
+            maxHeight.toPx()
+        }
+
+        val expandedTopPx = with(density) {
+            112.dp.toPx()
+        }
+
+        val partialTopPx = layoutHeightPx - with(density) {
+            460.dp.toPx()
+        }
+
+        var sheetExpansionFraction by remember {
+            mutableFloatStateOf(0f)
+        }
+
+        LaunchedEffect(bottomSheetState, partialTopPx, expandedTopPx) {
+            snapshotFlow {
+                try {
+                    bottomSheetState.requireOffset()
+                } catch (_: IllegalStateException) {
+                    null
+                }
+            }.filterNotNull().collect { offset ->
+                val travelDistance = partialTopPx - expandedTopPx
+
+                sheetExpansionFraction = if (travelDistance > 0f) {
+                    ((partialTopPx - offset) / travelDistance)
+                        .coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+            }
+        }
+
+        BottomSheetScaffold(
+            modifier = Modifier.fillMaxSize(),
+            scaffoldState = scaffoldState,
+            sheetPeekHeight = 460.dp,
+            sheetDragHandle = null,
+            sheetContainerColor = Color.Transparent,
+            sheetContent = {
+                BoxWithConstraints {
+                    DetailBottomSheet(
+                        modifier = Modifier.height(maxHeight - 112.dp),
+                        animatedVisibilityScope = animatedVisibilityScope
+                    ) {
+
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 4.dp),
+                            contentPadding = PaddingValues(
+                                top = 12.dp,
+                                bottom = 120.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(glowTracks) { track ->
+                                TrackItem(
+                                    track = track,
+                                    isPlaying = currentTrackNumber == track.number,
+                                    onClick = {
+                                        currentTrackNumber = track.number
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            translationY = -expandedTopPx * sheetExpansionFraction
+                        },
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(480.dp)
+                    ) {
+                        DetailArtwork(
+                            artwork = album.artwork,
+                            title = album.title,
+                            albumId = album.id,
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        Row(
+                            modifier = with(sharedTransitionScope) {
+                                Modifier
+                                    .renderInSharedTransitionScopeOverlay(
+                                        renderInOverlay = { true },
+                                        zIndexInOverlay = 2f
+                                    )
+                            }
+                                .align(Alignment.BottomCenter)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 12.dp)
+                                .graphicsLayer {
+                                    alpha = (1f - (sheetExpansionFraction * 1.5f)).coerceIn(0f, 1f)
+                                },
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            DetailInformation(
+                                title = album.title,
+                                subtitle = album.artist,
+                                albumId = album.id,
+                                metadata = listOf(
+                                    "${album.year}",
+                                    "${album.songCount} songs",
+                                    "${album.duration}"
+                                ),
+                                titleAlpha = 1f,
+                                sharedTransitionScope = sharedTransitionScope,
+                                animatedVisibilityScope = animatedVisibilityScope,
+                                modifier = Modifier.weight(1f)
+                            )
+
+                            DetailActions(
+                                onPlay = onPlay,
+                                onShuffle = onShuffle,
+                                animatedVisibilityScope = animatedVisibilityScope
+                            )
+                        }
+                    }
+                }
+
+                DetailHeader(
+                    title = album.title,
+                    onBack = onBack,
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    expandedFraction = sheetExpansionFraction,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .statusBarsPadding()
+                )
+            }
+        }
+
+        val gradientHeight = 160.dp
+        val gradientHeightPx = with(density) {
+            gradientHeight.toPx()
+        }
+
+        val cornerExtension = 32.dp
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset {
+                    val sheetOffset = try {
+                        bottomSheetState.requireOffset()
+                    } catch (_: IllegalStateException) {
+                        partialTopPx
+                    }
+
+                    IntOffset(
+                        x = 0,
+                        y = (sheetOffset - gradientHeightPx).roundToInt()
+                    )
+                }
+                .fillMaxWidth()
+                .height(gradientHeight + cornerExtension)
+                .then(
+                    with(sharedTransitionScope) {
+                        Modifier.renderInSharedTransitionScopeOverlay(
+                            zIndexInOverlay = 1f
+                        )
+                    }
+                )
+                .background(
+                    Brush.verticalGradient(
+                        colorStops = arrayOf(
+                            0.0f to Color.Transparent,
+                            0.833f to MaterialTheme.colorScheme.surfaceContainer,
+                            1.0f to MaterialTheme.colorScheme.surfaceContainer
+                        )
+                    )
+                )
+        )
+    }
+}
