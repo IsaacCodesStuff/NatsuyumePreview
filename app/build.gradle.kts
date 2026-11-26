@@ -1,6 +1,28 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val engineDir = (localProperties.getProperty("natsuyume.engine.dir")
+    ?: providers.gradleProperty("natsuyume.engine.dir").orNull
+    ?: providers.environmentVariable("NATSUYUME_ENGINE_DIR").orNull
+    ?: rootProject.file("../../Natsuyume").absolutePath
+).let { file(it) }
+
+if (!engineDir.resolve("core/CMakeLists.txt").exists()) {
+    throw GradleException(
+        "NatsuyumeEngine could not be found at '${engineDir.absolutePath}'. " +
+        "Please specify 'natsuyume.engine.dir' in local.properties or ensure Natsuyume is at '../../Natsuyume'."
+    )
 }
 
 android {
@@ -8,15 +30,50 @@ android {
     compileSdk {
         version = release(37)
     }
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "ics.natsuyume"
-        minSdk = 25
+        minSdk = 31
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+
+        externalNativeBuild {
+            cmake {
+                cppFlags("-std=c++17")
+                arguments(
+                    "-DANDROID_STL=c++_shared",
+                    "-DANDROID_PLATFORM=android-31",
+                    "-DANDROID_ABI=arm64-v8a",
+                    "-DNATSUYUME_ENGINE_DIR=${engineDir.absolutePath}"
+                )
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            jniLibs.srcDirs(listOf("${engineDir.absolutePath}/android/jni/libs"))
+        }
+    }
+
+    packaging {
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
+        }
     }
 
     buildTypes {

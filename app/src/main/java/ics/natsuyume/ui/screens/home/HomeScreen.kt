@@ -1,6 +1,7 @@
 
 package ics.natsuyume.ui.screens.home
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -15,9 +16,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -27,11 +32,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ics.natsuyume.R
+import ics.natsuyume.ui.screens.dev.DeveloperPanelScreen
 import ics.natsuyume.ui.screens.home.sections.AlbumsSection
 import ics.natsuyume.ui.screens.home.sections.ArtistsSection
 import ics.natsuyume.ui.screens.home.sections.PlaylistsSection
@@ -69,6 +78,10 @@ fun HomeScreen() {
 
     var selectedAlbum by remember {
         mutableStateOf<Album?>(null)
+    }
+
+    var showDevPanel by rememberSaveable {
+        mutableStateOf(false)
     }
 
     // Artwork corner morphing for Now Playing.
@@ -146,12 +159,26 @@ fun HomeScreen() {
                             verticalArrangement = Arrangement.spacedBy(24.dp)
                         ) {
                             item {
-                                Text(
-                                    text = "Natsuyume (Preview)",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Natsuyume (Preview)",
+                                        style = MaterialTheme.typography.headlineLarge,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    IconButton(onClick = { showDevPanel = true }) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.baseline_settings_24),
+                                            contentDescription = "Developer Diagnostics",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                }
                             }
 
                             item {
@@ -258,6 +285,16 @@ fun HomeScreen() {
                             transitionState.animateTo(false)
                         }
                     }
+                )
+            }
+
+            // Developer Diagnostics Panel overlay
+            if (showDevPanel) {
+                BackHandler {
+                    showDevPanel = false
+                }
+                DeveloperPanelScreen(
+                    onDismiss = { showDevPanel = false }
                 )
             }
         }
