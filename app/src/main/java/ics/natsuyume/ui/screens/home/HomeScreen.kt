@@ -52,7 +52,7 @@ import ics.natsuyume.ui.screens.home.sections.PlaylistsSection
 import ics.natsuyume.ui.screens.home.sections.QuickAccessSection
 import ics.natsuyume.ui.screens.nowplaying.NowPlayingScreen
 import ics.natsuyume.ui.screens.universal.detail.UniversalDetailScreen
-import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
 import ics.natsuyume.ui.widgets.MiniPlayer
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -81,8 +81,8 @@ fun HomeScreen() {
 
     val scope = rememberCoroutineScope()
 
-    var selectedAlbum by remember {
-        mutableStateOf<Album?>(null)
+    var selectedDetail by remember {
+        mutableStateOf<DetailContent?>(null)
     }
 
     var showDevPanel by rememberSaveable {
@@ -196,7 +196,7 @@ fun HomeScreen() {
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onAlbumClick = { album ->
                                         scope.launch {
-                                            selectedAlbum = album
+                                            selectedDetail = album
                                             albumTransitionState.animateTo(true)
                                         }
                                     }
@@ -204,7 +204,16 @@ fun HomeScreen() {
                             }
 
                             item {
-                                ArtistsSection()
+                                ArtistsSection(
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    animatedVisibilityScope = homeVisibilityScope,
+                                    onArtistClick = { artist ->
+                                        scope.launch {
+                                            selectedDetail = artist
+                                            albumTransitionState.animateTo(true)
+                                        }
+                                    }
+                                )
                             }
 
                             item {
@@ -215,19 +224,18 @@ fun HomeScreen() {
                 }
             }
 
-            // Album detail: destination of the album shared elements.
+            // Universal detail: destination of shared elements.
             albumTransition.AnimatedVisibility(
                 visible = { it },
                 enter = fadeIn(animationSpec = tween(300)),
                 exit = fadeOut(animationSpec = tween(300))
             ) {
-                selectedAlbum?.let { album ->
+                selectedDetail?.let { detail ->
                     UniversalDetailScreen(
-                        album = album,
+                        content = detail,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@AnimatedVisibility,
                         albumTransitionState = albumTransitionState,
-                        sharedContentKey = "album-${album.id}",
                         onBack = {
                             scope.launch {
                                 albumTransitionState.animateTo(false)

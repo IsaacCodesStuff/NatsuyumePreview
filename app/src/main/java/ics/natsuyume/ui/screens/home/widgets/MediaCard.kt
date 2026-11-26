@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import ics.natsuyume.R
 import ics.natsuyume.ui.artwork.ArtworkLoader
 import ics.natsuyume.ui.components.TranslucentPanel
-import ics.natsuyume.ui.transitions.AlbumSharedKeys
 
 data class SharedMetadataItem(
     val text: String,
@@ -47,7 +46,6 @@ fun MediaCard(
     title: String,
     subtitle: String? = null,
     artwork: Int,
-    albumId: String? = null,
     metadata: String? = null,
     sharedMetadata: List<SharedMetadataItem> = emptyList(),
     onClick: () -> Unit,
@@ -55,6 +53,8 @@ fun MediaCard(
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
     sharedContentKey: String? = null,
+    titleSharedKey: String? = null,
+    subtitleSharedKey: String? = null,
     modifier: Modifier = Modifier
 ) {
     val artworkCornerDp = animatedVisibilityScope
@@ -92,12 +92,12 @@ fun MediaCard(
         if (
             sharedTransitionScope != null &&
             animatedVisibilityScope != null &&
-            albumId != null
+            titleSharedKey != null
         ) {
             with(sharedTransitionScope) {
                 Modifier.sharedBounds(
                     sharedContentState = rememberSharedContentState(
-                        AlbumSharedKeys.title(albumId)
+                        titleSharedKey
                     ),
                     animatedVisibilityScope = animatedVisibilityScope,
                     enter = fadeIn(),
@@ -108,16 +108,16 @@ fun MediaCard(
             }
         } else Modifier
 
-    val artistSharedModifier =
+    val subtitleSharedModifier =
         if (
             sharedTransitionScope != null &&
             animatedVisibilityScope != null &&
-            albumId != null
+            subtitleSharedKey != null
         ) {
             with(sharedTransitionScope) {
                 Modifier.sharedBounds(
                     sharedContentState = rememberSharedContentState(
-                        AlbumSharedKeys.artist(albumId)
+                        subtitleSharedKey
                     ),
                     animatedVisibilityScope = animatedVisibilityScope,
                     enter = fadeIn(),
@@ -205,7 +205,7 @@ fun MediaCard(
                     if (subtitle != null) {
                         Text(
                             text = subtitle,
-                            modifier = artistSharedModifier,
+                            modifier = subtitleSharedModifier,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
