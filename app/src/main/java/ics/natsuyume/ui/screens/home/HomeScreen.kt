@@ -186,8 +186,8 @@ fun HomeScreen() {
             // Album detail: destination of the album shared elements.
             albumTransition.AnimatedVisibility(
                 visible = { it },
-                enter = EnterTransition.None,
-                exit = ExitTransition.None
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(300))
             ) {
                 selectedAlbum?.let { album ->
                     UniversalDetailScreen(

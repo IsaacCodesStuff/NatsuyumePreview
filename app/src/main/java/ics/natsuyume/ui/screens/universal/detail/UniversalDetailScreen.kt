@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -341,6 +345,7 @@ fun UniversalDetailScreen(
         }
 
         val cornerExtension = 32.dp
+        val sheetSlideDistancePx = (layoutHeightPx - expandedTopPx).roundToInt()
 
         Box(
             modifier = Modifier
@@ -363,6 +368,30 @@ fun UniversalDetailScreen(
                     with(sharedTransitionScope) {
                         Modifier.renderInSharedTransitionScopeOverlay(
                             zIndexInOverlay = 1f
+                        )
+                    }
+                )
+                .then(
+                    with(animatedVisibilityScope) {
+                        Modifier.animateEnterExit(
+                            enter = fadeIn(
+                                animationSpec = tween(
+                                    durationMillis = 450,
+                                    delayMillis = 180
+                                )
+                            ) + slideInVertically(
+                                animationSpec = tween(
+                                    durationMillis = 450,
+                                    delayMillis = 180
+                                ),
+                                initialOffsetY = { sheetSlideDistancePx }
+                            ),
+                            exit = fadeOut(
+                                animationSpec = tween(durationMillis = 250)
+                            ) + slideOutVertically(
+                                animationSpec = tween(durationMillis = 250),
+                                targetOffsetY = { sheetSlideDistancePx }
+                            )
                         )
                     }
                 )
