@@ -15,21 +15,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.ui.artwork.ArtworkLoader
-import ics.natsuyume.ui.transitions.AlbumSharedKeys
 
 @Composable
 fun DetailArtwork(
     artwork: Any?,
     title: String,
-    albumId: String,
+    sharedContentKey: String,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier = Modifier,
 ) {
     val sharedContentState = with(sharedTransitionScope) {
-        rememberSharedContentState(
-            AlbumSharedKeys.artwork(albumId)
-        )
+        rememberSharedContentState(sharedContentKey)
     }
 
     val artworkCornerDp = animatedVisibilityScope

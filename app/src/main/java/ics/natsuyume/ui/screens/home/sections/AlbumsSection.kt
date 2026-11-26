@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.sp
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
 import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
 import ics.natsuyume.ui.screens.universal.detail.model.Album
-import ics.natsuyume.ui.transitions.AlbumSharedKeys
+import ics.natsuyume.ui.transitions.DetailSharedKeys
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -119,30 +119,23 @@ fun AlbumsSection(
                 ) {
                     MediaCard(
                         title = album.title,
-                        subtitle = album.artist,
-                        sharedMetadata = listOf(
+                        subtitle = album.subtitle,
+                        sharedMetadata = album.metadata.map {
                             SharedMetadataItem(
-                                text = "${album.year}",
-                                sharedContentKey = AlbumSharedKeys.year(album.id)
-                            ),
-                            SharedMetadataItem(
-                                text = "${album.songCount} songs",
-                                sharedContentKey = AlbumSharedKeys.songCount(album.id)
-                            ),
-                            SharedMetadataItem(
-                                text = album.duration,
-                                sharedContentKey = AlbumSharedKeys.duration(album.id)
+                                text = it.text,
+                                sharedContentKey = DetailSharedKeys.metadata(album, it.key)
                             )
-                        ),
+                        },
                         artwork = album.artwork,
-                        albumId = album.id,
                         onClick = {
                             onAlbumClick(album)
                         },
                         onPlayClick = {},
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
-                        sharedContentKey = AlbumSharedKeys.artwork(album.id),
+                        sharedContentKey = DetailSharedKeys.artwork(album),
+                        titleSharedKey = DetailSharedKeys.title(album),
+                        subtitleSharedKey = DetailSharedKeys.subtitle(album),
                         modifier = Modifier.fillMaxSize()
                     )
                 }

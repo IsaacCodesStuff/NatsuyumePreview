@@ -20,26 +20,32 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ics.natsuyume.ui.transitions.AlbumSharedKeys
+import ics.natsuyume.ui.screens.universal.detail.model.DetailMetadata
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailInformation(
     title: String,
-    subtitle: String,
-    albumId: String,
-    metadata: List<String>,
+    subtitle: String?,
+    metadata: List<DetailMetadata>,
     description: String? = null,
     titleAlpha: Float = 1f,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    titleSharedKey: String? = null,
+    subtitleSharedKey: String? = null,
+    metadataSharedKey: ((DetailMetadata) -> String)? = null,
     modifier: Modifier = Modifier
 ) {
     val titleSharedModifier =
-        if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+        if (
+            sharedTransitionScope != null &&
+            animatedVisibilityScope != null &&
+            titleSharedKey != null
+        ) {
             with(sharedTransitionScope) {
                 Modifier.sharedBounds(
-                    sharedContentState = rememberSharedContentState(AlbumSharedKeys.title(albumId)),
+                    sharedContentState = rememberSharedContentState(titleSharedKey),
                     animatedVisibilityScope = animatedVisibilityScope,
                     enter = fadeIn(),
                     exit = fadeOut(),
@@ -49,11 +55,15 @@ fun DetailInformation(
             }
         } else Modifier
 
-    val artistSharedModifier =
-        if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+    val subtitleSharedModifier =
+        if (
+            sharedTransitionScope != null &&
+            animatedVisibilityScope != null &&
+            subtitleSharedKey != null
+        ) {
             with(sharedTransitionScope) {
                 Modifier.sharedBounds(
-                    sharedContentState = rememberSharedContentState(AlbumSharedKeys.artist(albumId)),
+                    sharedContentState = rememberSharedContentState(subtitleSharedKey),
                     animatedVisibilityScope = animatedVisibilityScope,
                     enter = fadeIn(),
                     exit = fadeOut(),
@@ -62,12 +72,6 @@ fun DetailInformation(
                 )
             }
         } else Modifier
-
-    val albumMetadataKeys = listOf(
-        AlbumSharedKeys.year(albumId),
-        AlbumSharedKeys.songCount(albumId),
-        AlbumSharedKeys.duration(albumId)
-    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -81,13 +85,15 @@ fun DetailInformation(
             lineHeight = 56.sp
         )
 
-        Text(
-            text = subtitle,
-            modifier = artistSharedModifier,
-            style = MaterialTheme.typography.titleLarge,
-            fontSize = 34.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (!subtitle.isNullOrBlank()) {
+            Text(
+                text = subtitle,
+                modifier = subtitleSharedModifier,
+                style = MaterialTheme.typography.titleLarge,
+                fontSize = 34.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         if (metadata.isNotEmpty()) {
             FlowRow(
@@ -95,17 +101,17 @@ fun DetailInformation(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                metadata.forEachIndexed { index, item ->
+                metadata.forEach { item ->
                     val sharedModifier =
                         if (
                             sharedTransitionScope != null &&
                             animatedVisibilityScope != null &&
-                            index < albumMetadataKeys.size
+                            metadataSharedKey != null
                         ) {
                             with(sharedTransitionScope) {
                                 Modifier.sharedBounds(
                                     sharedContentState = rememberSharedContentState(
-                                        albumMetadataKeys[index]
+                                        metadataSharedKey(item)
                                     ),
                                     animatedVisibilityScope = animatedVisibilityScope,
                                     enter = fadeIn(),
@@ -122,7 +128,7 @@ fun DetailInformation(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh
                     ) {
                         Text(
-                            text = item,
+                            text = item.text,
                             modifier = Modifier.padding(
                                 horizontal = 12.dp,
                                 vertical = 6.dp

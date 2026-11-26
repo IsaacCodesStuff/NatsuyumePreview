@@ -50,7 +50,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
-import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
 import ics.natsuyume.ui.screens.universal.detail.widgets.AlbumTrack
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailActions
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailArtwork
@@ -58,6 +58,7 @@ import ics.natsuyume.ui.screens.universal.detail.widgets.DetailBottomSheet
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailHeader
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailInformation
 import ics.natsuyume.ui.screens.universal.detail.widgets.TrackItem
+import ics.natsuyume.ui.transitions.DetailSharedKeys
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -82,11 +83,10 @@ private val glowTracks = listOf(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UniversalDetailScreen(
-    album: Album,
+    content: DetailContent,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     albumTransitionState: SeekableTransitionState<Boolean>,
-    sharedContentKey: String,
     onBack: () -> Unit,
     onPlay: () -> Unit = {},
     onShuffle: () -> Unit = {},
@@ -276,9 +276,9 @@ fun UniversalDetailScreen(
                             .height(480.dp)
                     ) {
                         DetailArtwork(
-                            artwork = album.artwork,
-                            title = album.title,
-                            albumId = album.id,
+                            artwork = content.artwork,
+                            title = content.title,
+                            sharedContentKey = DetailSharedKeys.artwork(content),
                             sharedTransitionScope = sharedTransitionScope,
                             animatedVisibilityScope = animatedVisibilityScope,
                             modifier = Modifier.fillMaxSize()
@@ -303,17 +303,15 @@ fun UniversalDetailScreen(
                             verticalAlignment = Alignment.Bottom
                         ) {
                             DetailInformation(
-                                title = album.title,
-                                subtitle = album.artist,
-                                albumId = album.id,
-                                metadata = listOf(
-                                    "${album.year}",
-                                    "${album.songCount} songs",
-                                    "${album.duration}"
-                                ),
+                                title = content.title,
+                                subtitle = content.subtitle,
+                                metadata = content.metadata,
                                 titleAlpha = 1f,
                                 sharedTransitionScope = sharedTransitionScope,
                                 animatedVisibilityScope = animatedVisibilityScope,
+                                titleSharedKey = DetailSharedKeys.title(content),
+                                subtitleSharedKey = if (content.subtitle != null) DetailSharedKeys.subtitle(content) else null,
+                                metadataSharedKey = { DetailSharedKeys.metadata(content, it.key) },
                                 modifier = Modifier.weight(1f)
                             )
 
@@ -327,7 +325,7 @@ fun UniversalDetailScreen(
                 }
 
                 DetailHeader(
-                    title = album.title,
+                    title = content.title,
                     onBack = onBack,
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,

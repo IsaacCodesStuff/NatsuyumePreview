@@ -1,5 +1,7 @@
 package ics.natsuyume.ui.screens.home.sections
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,29 +26,33 @@ import ics.natsuyume.R
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
+import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
+import ics.natsuyume.ui.screens.universal.detail.model.Artist
+import ics.natsuyume.ui.transitions.DetailSharedKeys
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ArtistsSection() {
-    data class Artist(
-        val artist: String,
-        val albumCount: Int,
-        val artwork: Int
-    )
-
+fun ArtistsSection(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onArtistClick: (Artist) -> Unit
+) {
     val artists = listOf(
         Artist(
-            artist = "水瀬いのり",
+            id = "inori_minase",
+            name = "水瀬いのり",
             albumCount = 20,
             artwork = R.drawable.inorin
         ),
         Artist(
-            artist = "高橋李依",
+            id = "rie_takahashi",
+            name = "高橋李依",
             albumCount = 4,
             artwork = R.drawable.inorin
         ),
         Artist(
-            artist = "Michael Jackson",
+            id = "michael_jackson",
+            name = "Michael Jackson",
             albumCount = 8,
             artwork = R.drawable.inorin
         )
@@ -102,14 +108,25 @@ fun ArtistsSection() {
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     MediaCard(
-                        title = artist.artist,
-                        subtitle = null,
-                        metadata = "${artist.albumCount} albums",
+                        title = artist.title,
+                        subtitle = artist.subtitle,
+                        sharedMetadata = artist.metadata.map {
+                            SharedMetadataItem(
+                                text = it.text,
+                                sharedContentKey = DetailSharedKeys.metadata(artist, it.key)
+                            )
+                        },
                         artwork = artist.artwork,
                         onClick = {
+                            onArtistClick(artist)
                         },
                         onPlayClick = {
                         },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        sharedContentKey = DetailSharedKeys.artwork(artist),
+                        titleSharedKey = DetailSharedKeys.title(artist),
+                        subtitleSharedKey = null,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
