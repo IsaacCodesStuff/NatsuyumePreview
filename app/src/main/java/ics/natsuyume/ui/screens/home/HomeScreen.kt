@@ -4,9 +4,12 @@ package ics.natsuyume.ui.screens.home
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
@@ -27,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +44,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
+import ics.natsuyume.core.NatsuyumeEngineManager
 import ics.natsuyume.ui.screens.dev.DeveloperPanelScreen
 import ics.natsuyume.ui.screens.home.sections.AlbumsSection
 import ics.natsuyume.ui.screens.home.sections.ArtistsSection
@@ -239,10 +244,7 @@ fun HomeScreen() {
                 enter = fadeIn(animationSpec = tween(300)),
                 exit = fadeOut(animationSpec = tween(300))
             ) {
-                MiniPlayer(
-                    title = "夏夢",
-                    artist = "水瀬いのり",
-                    album = "アイマイモコ",
+                HomeMiniPlayer(
                     sharedTransitionScope = this@SharedTransitionLayout,
                     animatedVisibilityScope = this@AnimatedVisibility,
                     artworkCornerPercent = artworkCornerPercent,
@@ -299,4 +301,48 @@ fun HomeScreen() {
             }
         }
     }
+}
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun HomeMiniPlayer(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    artworkCornerPercent: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
+    val track = currentTrack ?: return
+
+    val isPlaying by NatsuyumeEngineManager.isPlaying.collectAsState()
+    val playbackPosition by NatsuyumeEngineManager.playbackPosition.collectAsState()
+    val duration by NatsuyumeEngineManager.duration.collectAsState()
+
+    val effectiveDuration = if (duration > 0L) duration else track.duration
+    val progress = if (effectiveDuration > 0L) {
+        (playbackPosition.toFloat() / effectiveDuration.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    val displayTitle = track.title.ifBlank { track.path.substringAfterLast('/') }
+    val displayArtist = track.artist.ifBlank { "Unknown Artist" }
+    val displayAlbum = track.album.ifBlank { "Unknown Album" }
+
+    MiniPlayer(
+        title = displayTitle,
+        artist = displayArtist,
+        album = displayAlbum,
+        isPlaying = isPlaying,
+        progress = progress,
+        onPlayPauseClick = { NatsuyumeEngineManager.togglePlayPause() },
+        onPreviousClick = { NatsuyumeEngineManager.playPrevious() },
+        onNextClick = { NatsuyumeEngineManager.playNext() },
+        onClick = onClick,
+        artworkCornerPercent = artworkCornerPercent,
+        modifier = modifier,
+        sharedTransitionScope = sharedTransitionScope,
+        animatedVisibilityScope = animatedVisibilityScope
+    )
 }

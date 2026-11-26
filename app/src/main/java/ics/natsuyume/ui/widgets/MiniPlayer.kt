@@ -63,6 +63,11 @@ fun MiniPlayer(
     title: String,
     artist: String,
     album: String,
+    isPlaying: Boolean,
+    progress: Float,
+    onPlayPauseClick: () -> Unit,
+    onPreviousClick: () -> Unit,
+    onNextClick: () -> Unit,
     onClick: () -> Unit,
     artworkCornerPercent: Int,
     modifier: Modifier = Modifier,
@@ -70,10 +75,6 @@ fun MiniPlayer(
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
     var isFavorite by rememberSaveable {
-        mutableStateOf(false)
-    }
-
-    var isPlaying by rememberSaveable {
         mutableStateOf(false)
     }
 
@@ -170,7 +171,7 @@ fun MiniPlayer(
                             contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                progress = { 0.65f },
+                                progress = { progress.coerceIn(0f, 1f) },
                                 modifier = Modifier.size(artworkSize),
                                 strokeWidth = 3.dp,
                                 color = MaterialTheme.colorScheme.primary,
@@ -316,7 +317,7 @@ fun MiniPlayer(
                             }
 
                             IconButton(
-                                onClick = {}
+                                onClick = onPreviousClick
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.baseline_skip_previous_24),
@@ -342,9 +343,7 @@ fun MiniPlayer(
                                 )
 
                                 IconButton(
-                                    onClick = {
-                                        isPlaying = !isPlaying
-                                    }
+                                    onClick = onPlayPauseClick
                                 ) {
                                     Icon(
                                         painter = painterResource(
@@ -361,7 +360,7 @@ fun MiniPlayer(
                             }
 
                             IconButton(
-                                onClick = {}
+                                onClick = onNextClick
                             ) {
                                 Icon(
                                     painter = painterResource(id = R.drawable.baseline_skip_next_24),
