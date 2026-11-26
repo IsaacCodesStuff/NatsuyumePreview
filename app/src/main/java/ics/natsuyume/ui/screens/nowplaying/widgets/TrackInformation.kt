@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun TrackInformation(
+    title: String,
+    album: String,
+    artist: String,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier = Modifier
@@ -59,7 +62,7 @@ fun TrackInformation(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            text = "夏夢",
+            text = title,
             modifier = titleModifier,
             style = MaterialTheme.typography.headlineLarge,
             fontWeight = FontWeight.SemiBold,
@@ -67,14 +70,14 @@ fun TrackInformation(
         )
 
         Text(
-            text = "アイマイモコ",
+            text = album,
             modifier = albumModifier,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Text(
-            text = "水瀬いのり",
+            text = artist,
             modifier = artistModifier,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface

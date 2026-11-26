@@ -14,6 +14,8 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +42,7 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -48,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,11 @@ import ics.natsuyume.R
 fun PlaybackControlsSheet(
     animatedVisibilityScope: AnimatedVisibilityScope,
     isQuickSettingsExpanded: Boolean,
+    isPlaying: Boolean,
+    progress: Float,
+    currentPosition: Long,
+    duration: Long,
+    onSeekTo: (Long) -> Unit = {},
     onFavoriteClick: () -> Unit = {},
     onAddToPlaylistClick: () -> Unit = {},
     onExpandClick: () -> Unit = {},
@@ -74,8 +83,12 @@ fun PlaybackControlsSheet(
         mutableStateOf(false)
     }
 
-    var isPlaying by rememberSaveable {
+    var isScrubbing by remember {
         mutableStateOf(false)
+    }
+
+    var scrubFraction by remember {
+        mutableFloatStateOf(0f)
     }
 
     val seekBarSpacing by animateDpAsState(
@@ -249,7 +262,16 @@ fun PlaybackControlsSheet(
                 )
 
                 // Song progress
-                val progress = 0.34f
+                val displayProgress = if (isScrubbing) {
+                    scrubFraction.coerceIn(0f, 1f)
+                } else {
+                    progress.coerceIn(0f, 1f)
+                }
+                val displayPositionMs = if (isScrubbing && duration > 0L) {
+                    (displayProgress * duration.toFloat()).toLong().coerceIn(0L, duration)
+                } else {
+                    currentPosition.coerceAtLeast(0L)
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -257,7 +279,7 @@ fun PlaybackControlsSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text(
-                        text = "1:24",
+                        text = formatTime(displayPositionMs),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -266,10 +288,42 @@ fun PlaybackControlsSheet(
                         modifier = Modifier
                             .weight(1f)
                             .height(if (isQuickSettingsExpanded) 18.dp else 24.dp)
+                            .pointerInput(duration) {
+                                if (duration <= 0L) return@pointerInput
+                                detectTapGestures { offset ->
+                                    val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                                    val fraction = (offset.x / widthPx).coerceIn(0f, 1f)
+                                    val targetMs = (fraction * duration.toFloat()).toLong().coerceIn(0L, duration)
+                                    onSeekTo(targetMs)
+                                }
+                            }
+                            .pointerInput(duration) {
+                                if (duration <= 0L) return@pointerInput
+                                detectHorizontalDragGestures(
+                                    onDragStart = { offset ->
+                                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                                        scrubFraction = (offset.x / widthPx).coerceIn(0f, 1f)
+                                        isScrubbing = true
+                                    },
+                                    onHorizontalDrag = { change, _ ->
+                                        change.consume()
+                                        val widthPx = size.width.toFloat().coerceAtLeast(1f)
+                                        scrubFraction = (change.position.x / widthPx).coerceIn(0f, 1f)
+                                    },
+                                    onDragEnd = {
+                                        val targetMs = (scrubFraction * duration.toFloat()).toLong().coerceIn(0L, duration)
+                                        isScrubbing = false
+                                        onSeekTo(targetMs)
+                                    },
+                                    onDragCancel = {
+                                        isScrubbing = false
+                                    }
+                                )
+                            }
                     ) {
                         if (isPlaying) {
                             LinearWavyProgressIndicator(
-                                progress = { progress },
+                                progress = { displayProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .align(Alignment.Center),
@@ -278,7 +332,7 @@ fun PlaybackControlsSheet(
                             )
                         } else {
                             LinearProgressIndicator(
-                                progress = { progress },
+                                progress = { displayProgress },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .align(Alignment.Center),
@@ -293,7 +347,7 @@ fun PlaybackControlsSheet(
                                 .align(Alignment.CenterStart)
                                 .offset {
                                     IntOffset(
-                                        x = (maxWidth * progress).roundToPx() - 6.dp.roundToPx(),
+                                        x = (maxWidth * displayProgress).roundToPx() - 6.dp.roundToPx(),
                                         y = 0
                                     )
                                 }
@@ -311,7 +365,7 @@ fun PlaybackControlsSheet(
                     }
 
                     Text(
-                        text = "4:59",
+                        text = formatTime(duration),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -367,10 +421,7 @@ fun PlaybackControlsSheet(
                         )
 
                         IconButton(
-                            onClick = {
-                                isPlaying = !isPlaying
-                                onPlayPauseClick()
-                            },
+                            onClick = onPlayPauseClick,
                             modifier = Modifier
                                 .size(76.dp)
                                 .clip(CircleShape)
@@ -434,4 +485,11 @@ fun PlaybackControlsSheet(
             }
         }
     }
+}
+
+private fun formatTime(ms: Long): String {
+    val totalSeconds = (ms / 1000L).coerceAtLeast(0L)
+    val minutes = totalSeconds / 60L
+    val seconds = totalSeconds % 60L
+    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import ics.natsuyume.core.NatsuyumeEngineManager
 import ics.natsuyume.ui.screens.nowplaying.widgets.NowPlayingHeader
 import ics.natsuyume.ui.screens.nowplaying.widgets.PlaybackControlsSheet
 import ics.natsuyume.ui.screens.nowplaying.widgets.PlaybackSource
@@ -55,6 +57,13 @@ fun NowPlayingScreen(
     var isQuickSettingsExpanded by rememberSaveable {
         mutableStateOf(false)
     }
+
+    val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
+    val isPlaying by NatsuyumeEngineManager.isPlaying.collectAsState()
+
+    val displayTitle = currentTrack?.let { it.title.ifBlank { it.path.substringAfterLast('/') } } ?: "No Track"
+    val displayArtist = currentTrack?.artist?.ifBlank { "Unknown Artist" } ?: "Unknown Artist"
+    val displayAlbum = currentTrack?.album?.ifBlank { "Unknown Album" } ?: "Unknown Album"
 
     val contentBottomPadding by animateDpAsState(
         targetValue = if (isQuickSettingsExpanded) 380.dp else 240.dp,
@@ -160,7 +169,7 @@ fun NowPlayingScreen(
             ) {
                 NowPlayingHeader(
                     source = PlaybackSource.Album,
-                    sourceName = "アイマイモコ",
+                    sourceName = displayAlbum,
                     onCollapse = onCollapse,
                     onQueueClick = {},
                     animatedVisibilityScope = animatedVisibilityScope
@@ -180,6 +189,9 @@ fun NowPlayingScreen(
                     )
 
                     TrackInformation(
+                        title = displayTitle,
+                        album = displayAlbum,
+                        artist = displayArtist,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
                         modifier = Modifier
@@ -191,17 +203,73 @@ fun NowPlayingScreen(
                 }
             }
 
-            PlaybackControlsSheet(
+            NowPlayingPlaybackControls(
                 animatedVisibilityScope = animatedVisibilityScope,
+                isQuickSettingsExpanded = isQuickSettingsExpanded,
+                isPlaying = isPlaying,
+                fallbackDurationMs = currentTrack?.duration ?: 0L,
+                onExpandClick = {
+                    isQuickSettingsExpanded = !isQuickSettingsExpanded
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(bottom = 16.dp),
-                isQuickSettingsExpanded = isQuickSettingsExpanded,
-                onExpandClick = {
-                    isQuickSettingsExpanded = !isQuickSettingsExpanded
-                }
+                    .padding(bottom = 16.dp)
             )
         }
     }
+}
+
+@Composable
+private fun NowPlayingPlaybackControls(
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    isQuickSettingsExpanded: Boolean,
+    isPlaying: Boolean,
+    fallbackDurationMs: Long,
+    onExpandClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val playbackPosition by NatsuyumeEngineManager.playbackPosition.collectAsState()
+    val duration by NatsuyumeEngineManager.duration.collectAsState()
+
+    val effectiveDuration = if (duration > 0L) duration else fallbackDurationMs.coerceAtLeast(0L)
+    val clampedPosition = if (effectiveDuration > 0L) {
+        playbackPosition.coerceIn(0L, effectiveDuration)
+    } else {
+        playbackPosition.coerceAtLeast(0L)
+    }
+    val progress = if (effectiveDuration > 0L) {
+        (clampedPosition.toFloat() / effectiveDuration.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+
+    PlaybackControlsSheet(
+        animatedVisibilityScope = animatedVisibilityScope,
+        isQuickSettingsExpanded = isQuickSettingsExpanded,
+        isPlaying = isPlaying,
+        progress = progress,
+        currentPosition = clampedPosition,
+        duration = effectiveDuration,
+        onSeekTo = { targetMs ->
+            if (effectiveDuration > 0L) {
+                NatsuyumeEngineManager.seekTo(targetMs.coerceIn(0L, effectiveDuration))
+            }
+        },
+        onExpandClick = onExpandClick,
+        onPreviousClick = { NatsuyumeEngineManager.playPrevious() },
+        onRewindClick = {
+            if (effectiveDuration > 0L) {
+                NatsuyumeEngineManager.seekTo((clampedPosition - 10_000L).coerceIn(0L, effectiveDuration))
+            }
+        },
+        onPlayPauseClick = { NatsuyumeEngineManager.togglePlayPause() },
+        onFastForwardClick = {
+            if (effectiveDuration > 0L) {
+                NatsuyumeEngineManager.seekTo((clampedPosition + 10_000L).coerceIn(0L, effectiveDuration))
+            }
+        },
+        onNextClick = { NatsuyumeEngineManager.playNext() },
+        modifier = modifier
+    )
 }
