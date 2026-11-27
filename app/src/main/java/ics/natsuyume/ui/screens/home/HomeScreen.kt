@@ -185,7 +185,16 @@ fun HomeScreen() {
                             }
 
                             item {
-                                PlaylistsSection()
+                                PlaylistsSection(
+                                    sharedTransitionScope = this@SharedTransitionLayout,
+                                    animatedVisibilityScope = homeVisibilityScope,
+                                    onPlaylistClick = { playlist ->
+                                        scope.launch {
+                                            selectedDetail = playlist
+                                            albumTransitionState.animateTo(true)
+                                        }
+                                    }
+                                )
                             }
                         }
                     }

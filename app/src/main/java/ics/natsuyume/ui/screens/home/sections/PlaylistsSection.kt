@@ -1,5 +1,7 @@
 package ics.natsuyume.ui.screens.home.sections
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -24,30 +26,37 @@ import ics.natsuyume.R
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.material3.carousel.rememberCarouselState
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
+import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
+import ics.natsuyume.ui.screens.universal.detail.model.Playlist
+import ics.natsuyume.ui.transitions.DetailSharedKeys
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PlaylistsSection() {
-    data class Playlist(
-        val name: String,
-        val songCount: Int,
-        val artwork: Int
-    )
-
+fun PlaylistsSection(
+    sharedTransitionScope: SharedTransitionScope,
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    onPlaylistClick: (Playlist) -> Unit
+) {
     val playlists = listOf(
         Playlist(
+            id = "natsuyume",
             name = "Natsuyume",
             songCount = 4,
+            duration = "16:40",
             artwork = R.drawable.albumcover
         ),
         Playlist(
+            id = "bing_chilling",
             name = "Bing chilling",
             songCount = 17,
+            duration = "1:04:12",
             artwork = R.drawable.heart_bookmark
         ),
         Playlist(
+            id = "racist_chinese_songs_asmr",
             name = "Racist Chinese songs ASMR",
             songCount = 9,
+            duration = "34:25",
             artwork = R.drawable.turquoise
         )
     )
@@ -102,14 +111,25 @@ fun PlaylistsSection() {
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     MediaCard(
-                        title = playlist.name,
-                        subtitle = null,
-                        metadata = "${playlist.songCount} songs",
+                        title = playlist.title,
+                        subtitle = playlist.subtitle,
+                        sharedMetadata = playlist.metadata.map {
+                            SharedMetadataItem(
+                                text = it.text,
+                                sharedContentKey = DetailSharedKeys.metadata(playlist, it.key)
+                            )
+                        },
                         artwork = playlist.artwork,
                         onClick = {
+                            onPlaylistClick(playlist)
                         },
                         onPlayClick = {
                         },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        sharedContentKey = DetailSharedKeys.artwork(playlist),
+                        titleSharedKey = DetailSharedKeys.title(playlist),
+                        subtitleSharedKey = null,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
