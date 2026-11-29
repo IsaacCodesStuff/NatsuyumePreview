@@ -47,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -591,13 +592,13 @@ fun DeveloperPanelScreen(
                                 isSeeking = true
                                 seekSliderPos = it
                             },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = isInitialized && duration > 0,
                             onValueChangeFinished = {
                                 val targetMs = (seekSliderPos * duration).toLong()
                                 NatsuyumeEngineManager.seekTo(targetMs)
                                 isSeeking = false
-                            },
-                            enabled = isInitialized && duration > 0,
-                            modifier = Modifier.fillMaxWidth()
+                            }
                         )
 
                         // Transport Buttons

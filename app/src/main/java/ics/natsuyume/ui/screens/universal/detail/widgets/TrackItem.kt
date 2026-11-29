@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
 
 data class AlbumTrack(
-    val number: Int,
+    val number: Int?,
     val title: String,
     val artist: String,
     val duration: String,
@@ -37,6 +38,7 @@ data class AlbumTrack(
 @Composable
 fun TrackItem(
     track: AlbumTrack,
+    isCurrentTrack: Boolean = false,
     isPlaying: Boolean = false,
     onClick: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -46,13 +48,13 @@ fun TrackItem(
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(
-                if (isPlaying) {
+                if (isCurrentTrack) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
                     Color.Transparent
                 }
             )
-            .clickable{ onClick() }
+            .clickable { onClick() }
             .heightIn(min = 64.dp)
             .padding(
                 horizontal = 12.dp,
@@ -61,15 +63,17 @@ fun TrackItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text(
-            text = track.number.toString().padStart(2, '0'),
-            modifier = Modifier.width(16.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (track.number != null) {
+            Text(
+                text = track.number.toString().padStart(2, '0'),
+                modifier = Modifier.width(16.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
         Image(
-            painter = painterResource(R.drawable.glow),
+            painter = painterResource(track.artwork),
             contentDescription = "${track.title} artwork",
             modifier = Modifier
                 .size(48.dp)
@@ -84,7 +88,7 @@ fun TrackItem(
             Text(
                 text = track.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isPlaying) {
+                color = if (isCurrentTrack) {
                     MaterialTheme.colorScheme.onSecondaryContainer
                 } else {
                     MaterialTheme.colorScheme.onSurface
@@ -95,6 +99,15 @@ fun TrackItem(
                 text = track.artist,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (isCurrentTrack && isPlaying) {
+            Icon(
+                painter = painterResource(R.drawable.baseline_equalizer_24),
+                contentDescription = "Playing",
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp)
             )
         }
 

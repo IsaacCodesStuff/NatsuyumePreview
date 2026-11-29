@@ -3,6 +3,7 @@ package ics.natsuyume.ui.screens.home.sections
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,31 +35,11 @@ import ics.natsuyume.ui.transitions.DetailSharedKeys
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ArtistsSection(
+    artists: List<Artist>,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onArtistClick: (Artist) -> Unit
 ) {
-    val artists = listOf(
-        Artist(
-            id = "inori_minase",
-            name = "水瀬いのり",
-            albumCount = 20,
-            artwork = R.drawable.inorin
-        ),
-        Artist(
-            id = "rie_takahashi",
-            name = "高橋李依",
-            albumCount = 4,
-            artwork = R.drawable.inorin
-        ),
-        Artist(
-            id = "michael_jackson",
-            name = "Michael Jackson",
-            albumCount = 8,
-            artwork = R.drawable.inorin
-        )
-    )
-
     Column {
         Row(
             modifier = Modifier
@@ -85,50 +67,73 @@ fun ArtistsSection(
             }
         }
 
-        BoxWithConstraints {
-            val cardWidth = maxWidth * 0.85f
-
-            HorizontalCenteredHeroCarousel(
-                state = rememberCarouselState { artists.size },
+        if (artists.isEmpty()) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp),
-                preferredItemWidth = cardWidth,
-                itemSpacing = 8.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) { index ->
-                val artist = artists[index]
-                val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-
-                Surface(
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .maskClip(cardShape),
-                    shape = cardShape,
-                    color = MaterialTheme.colorScheme.surface
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    MediaCard(
-                        title = artist.title,
-                        subtitle = artist.subtitle,
-                        sharedMetadata = artist.metadata.map {
-                            SharedMetadataItem(
-                                text = it.text,
-                                sharedContentKey = DetailSharedKeys.metadata(artist, it.key)
-                            )
-                        },
-                        artwork = artist.artwork,
-                        onClick = {
-                            onArtistClick(artist)
-                        },
-                        onPlayClick = {
-                        },
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        sharedContentKey = DetailSharedKeys.artwork(artist),
-                        titleSharedKey = DetailSharedKeys.title(artist),
-                        subtitleSharedKey = null,
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = "No artists discovered yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        } else {
+            BoxWithConstraints {
+                val cardWidth = maxWidth * 0.85f
+
+                HorizontalCenteredHeroCarousel(
+                    state = rememberCarouselState { artists.size },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    preferredItemWidth = cardWidth,
+                    itemSpacing = 8.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) { index ->
+                    val artist = artists.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
+                    val cardShape = RoundedCornerShape(24.dp)
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .maskClip(cardShape),
+                        shape = cardShape,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        MediaCard(
+                            title = artist.title,
+                            subtitle = artist.subtitle,
+                            sharedMetadata = artist.metadata.map {
+                                SharedMetadataItem(
+                                    text = it.text,
+                                    sharedContentKey = DetailSharedKeys.metadata(artist, it.key)
+                                )
+                            },
+                            artwork = artist.artwork,
+                            onClick = {
+                                onArtistClick(artist)
+                            },
+                            onPlayClick = {
+                            },
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            sharedContentKey = DetailSharedKeys.artwork(artist),
+                            titleSharedKey = DetailSharedKeys.title(artist),
+                            subtitleSharedKey = null,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }

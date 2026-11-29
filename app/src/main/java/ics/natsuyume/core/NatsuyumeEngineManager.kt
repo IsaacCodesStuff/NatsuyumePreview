@@ -114,16 +114,26 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
         NatsuyumeBridge.nativePlayPrevious()
     }
 
-    fun playTracks(tracks: List<CoreTrack>, startIndex: Int = 0, queueName: String = "Preview Queue") {
+    fun playTracks(
+        tracks: List<CoreTrack>,
+        startIndex: Int = 0,
+        queueName: String = "Preview Queue",
+        shuffle: Boolean = false
+    ) {
         if (!_isInitialized.value || tracks.isEmpty()) return
 
         scope.launch(Dispatchers.IO) {
             val paths = tracks.map { it.path }.toTypedArray()
-            NatsuyumeBridge.nativeOpenFilesInNewQueue(paths, queueName, false)
-            if (startIndex > 0 && startIndex < tracks.size) {
+            NatsuyumeBridge.nativeOpenFilesInNewQueue(paths, queueName, shuffle)
+            if (!shuffle && startIndex > 0 && startIndex < tracks.size) {
                 NatsuyumeBridge.nativeJumpToTrack(startIndex)
             }
             NatsuyumeBridge.nativePlay()
+            val activeTrack = NatsuyumeBridge.nativeGetCurrentTrack()
+            _currentTrack.value = activeTrack
+            if (activeTrack != null && activeTrack.duration > 0) {
+                _duration.value = activeTrack.duration
+            }
         }
     }
 

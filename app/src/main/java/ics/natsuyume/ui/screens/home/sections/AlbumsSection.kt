@@ -3,6 +3,7 @@ package ics.natsuyume.ui.screens.home.sections
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,40 +36,11 @@ import ics.natsuyume.ui.transitions.DetailSharedKeys
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AlbumsSection(
+    albums: List<Album>,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onAlbumClick: (Album) -> Unit
 ) {
-    val albums = listOf(
-        Album(
-            id = "heart_bookmark",
-            title = "heart bookmark",
-            artist = "水瀬いのり",
-            songCount = 7,
-            year = 2024,
-            duration = "27:50",
-            artwork = R.drawable.heart_bookmark
-        ),
-        Album(
-            id = "glow",
-            title = "glow",
-            artist = "水瀬いのり",
-            songCount = 14,
-            year = 2022,
-            duration = "1:02:34",
-            artwork = R.drawable.glow
-        ),
-        Album(
-            id = "turquoise",
-            title = "Turquoise",
-            artist = "水瀬いのり",
-            songCount = 8,
-            year = 2025,
-            duration = "31:36",
-            artwork = R.drawable.turquoise
-        )
-    )
-
     Column {
         Row(
             modifier = Modifier
@@ -95,49 +68,72 @@ fun AlbumsSection(
             }
         }
 
-        BoxWithConstraints {
-            val cardWidth = maxWidth * 0.85f
-
-            HorizontalCenteredHeroCarousel(
-                state = rememberCarouselState { albums.size },
+        if (albums.isEmpty()) {
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp),
-                preferredItemWidth = cardWidth,
-                itemSpacing = 8.dp,
-                contentPadding = PaddingValues(horizontal = 16.dp)
-            ) { index ->
-                val album = albums[index]
-                val cardShape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
-
-                Surface(
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .maskClip(cardShape),
-                    shape = cardShape,
-                    color = MaterialTheme.colorScheme.surface
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    MediaCard(
-                        title = album.title,
-                        subtitle = album.subtitle,
-                        sharedMetadata = album.metadata.map {
-                            SharedMetadataItem(
-                                text = it.text,
-                                sharedContentKey = DetailSharedKeys.metadata(album, it.key)
-                            )
-                        },
-                        artwork = album.artwork,
-                        onClick = {
-                            onAlbumClick(album)
-                        },
-                        onPlayClick = {},
-                        sharedTransitionScope = sharedTransitionScope,
-                        animatedVisibilityScope = animatedVisibilityScope,
-                        sharedContentKey = DetailSharedKeys.artwork(album),
-                        titleSharedKey = DetailSharedKeys.title(album),
-                        subtitleSharedKey = DetailSharedKeys.subtitle(album),
-                        modifier = Modifier.fillMaxSize()
+                    Text(
+                        text = "No albums discovered yet.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        } else {
+            BoxWithConstraints {
+                val cardWidth = maxWidth * 0.85f
+
+                HorizontalCenteredHeroCarousel(
+                    state = rememberCarouselState { albums.size },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    preferredItemWidth = cardWidth,
+                    itemSpacing = 8.dp,
+                    contentPadding = PaddingValues(horizontal = 16.dp)
+                ) { index ->
+                    val album = albums.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
+                    val cardShape = RoundedCornerShape(24.dp)
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .maskClip(cardShape),
+                        shape = cardShape,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        MediaCard(
+                            title = album.title,
+                            subtitle = album.subtitle,
+                            sharedMetadata = album.metadata.map {
+                                SharedMetadataItem(
+                                    text = it.text,
+                                    sharedContentKey = DetailSharedKeys.metadata(album, it.key)
+                                )
+                            },
+                            artwork = album.artwork,
+                            onClick = {
+                                onAlbumClick(album)
+                            },
+                            onPlayClick = {},
+                            sharedTransitionScope = sharedTransitionScope,
+                            animatedVisibilityScope = animatedVisibilityScope,
+                            sharedContentKey = DetailSharedKeys.artwork(album),
+                            titleSharedKey = DetailSharedKeys.title(album),
+                            subtitleSharedKey = DetailSharedKeys.subtitle(album),
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
         }

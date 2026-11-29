@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.BottomSheetScaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +33,7 @@ import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -50,7 +52,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
+import ics.natsuyume.core.CoreTrack
+import ics.natsuyume.core.NatsuyumeEngineManager
 import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
+import ics.natsuyume.ui.screens.universal.detail.model.formatAlbumDuration
 import ics.natsuyume.ui.screens.universal.detail.widgets.AlbumTrack
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailActions
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailArtwork
@@ -88,10 +93,14 @@ fun UniversalDetailScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
     albumTransitionState: SeekableTransitionState<Boolean>,
     onBack: () -> Unit,
+    tracks: List<CoreTrack>? = null,
+    onTrackClick: (Int) -> Unit = {},
     onPlay: () -> Unit = {},
     onShuffle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
+    val isEnginePlaying by NatsuyumeEngineManager.isPlaying.collectAsState()
     val bottomSheetState = rememberBottomSheetState(
         initialValue = SheetValue.PartiallyExpanded,
         enabledValues = setOf(
@@ -241,14 +250,43 @@ fun UniversalDetailScreen(
                             ),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            items(glowTracks) { track ->
-                                TrackItem(
-                                    track = track,
-                                    isPlaying = currentTrackNumber == track.number,
-                                    onClick = {
-                                        currentTrackNumber = track.number
+                            if (tracks != null) {
+                                itemsIndexed(
+                                    items = tracks,
+                                    key = { _, track -> track.path }
+                                ) { index, coreTrack ->
+                                    val displayTitle = coreTrack.title.ifBlank {
+                                        coreTrack.path.substringAfterLast('/')
                                     }
-                                )
+                                    val displayArtist = coreTrack.artist.ifBlank {
+                                        "Unknown Artist"
+                                    }
+                                    val isCurrent = currentTrack?.path == coreTrack.path
+
+                                    TrackItem(
+                                        track = AlbumTrack(
+                                            number = null,
+                                            title = displayTitle,
+                                            artist = displayArtist,
+                                            duration = formatAlbumDuration(coreTrack.duration),
+                                            artwork = content.artwork
+                                        ),
+                                        isCurrentTrack = isCurrent,
+                                        isPlaying = isCurrent && isEnginePlaying,
+                                        onClick = { onTrackClick(index) }
+                                    )
+                                }
+                            } else {
+                                items(glowTracks) { track ->
+                                    TrackItem(
+                                        track = track,
+                                        isCurrentTrack = currentTrackNumber == track.number,
+                                        isPlaying = false,
+                                        onClick = {
+                                            track.number?.let { currentTrackNumber = it }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

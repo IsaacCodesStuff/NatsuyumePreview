@@ -7,7 +7,7 @@ data class Album(
     override val title: String,
     val artist: String,
     val songCount: Int,
-    val year: Int,
+    val year: Int = 0,
     val duration: String,
     @param:DrawableRes override val artwork: Int
 ) : DetailContent {
@@ -15,9 +15,11 @@ data class Album(
         get() = artist
 
     override val metadata: List<DetailMetadata>
-        get() = listOf(
-            DetailMetadata(key = "year", text = "$year"),
-            DetailMetadata(key = "song_count", text = "$songCount songs"),
-            DetailMetadata(key = "duration", text = duration)
-        )
+        get() = buildList {
+            if (year > 0) {
+                add(DetailMetadata(key = "year", text = "$year"))
+            }
+            add(DetailMetadata(key = "song_count", text = "$songCount songs"))
+            add(DetailMetadata(key = "duration", text = duration))
+        }
 }

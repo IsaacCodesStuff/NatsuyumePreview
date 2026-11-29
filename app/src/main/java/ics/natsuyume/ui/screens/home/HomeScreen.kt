@@ -52,7 +52,11 @@ import ics.natsuyume.ui.screens.home.sections.PlaylistsSection
 import ics.natsuyume.ui.screens.home.sections.QuickAccessSection
 import ics.natsuyume.ui.screens.nowplaying.NowPlayingScreen
 import ics.natsuyume.ui.screens.universal.detail.UniversalDetailScreen
+import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.screens.universal.detail.model.Artist
 import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
+import ics.natsuyume.ui.screens.universal.detail.model.groupTracksIntoAlbums
+import ics.natsuyume.ui.screens.universal.detail.model.groupTracksIntoArtists
 import ics.natsuyume.ui.widgets.MiniPlayer
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -87,6 +91,14 @@ fun HomeScreen() {
 
     var showDevPanel by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    val libraryTracks by NatsuyumeEngineManager.libraryTracks.collectAsState()
+    val albumLibraryResult = remember(libraryTracks) {
+        groupTracksIntoAlbums(libraryTracks)
+    }
+    val artistLibraryResult = remember(libraryTracks) {
+        groupTracksIntoArtists(libraryTracks)
     }
 
     // Artwork corner morphing for Now Playing.
@@ -192,6 +204,7 @@ fun HomeScreen() {
 
                             item {
                                 AlbumsSection(
+                                    albums = albumLibraryResult.albums,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onAlbumClick = { album ->
@@ -205,6 +218,7 @@ fun HomeScreen() {
 
                             item {
                                 ArtistsSection(
+                                    artists = artistLibraryResult.artists,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onArtistClick = { artist ->
@@ -240,14 +254,48 @@ fun HomeScreen() {
                 exit = fadeOut(animationSpec = tween(300))
             ) {
                 selectedDetail?.let { detail ->
+                    val detailTracks = when (detail) {
+                        is Album -> albumLibraryResult.tracksByAlbumId[detail.id] ?: emptyList()
+                        is Artist -> artistLibraryResult.tracksByArtistId[detail.id] ?: emptyList()
+                        else -> null
+                    }
                     UniversalDetailScreen(
                         content = detail,
+                        tracks = detailTracks,
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@AnimatedVisibility,
                         albumTransitionState = albumTransitionState,
                         onBack = {
                             scope.launch {
                                 albumTransitionState.animateTo(false)
+                            }
+                        },
+                        onTrackClick = { index ->
+                            if (!detailTracks.isNullOrEmpty()) {
+                                NatsuyumeEngineManager.playTracks(
+                                    tracks = detailTracks,
+                                    startIndex = index,
+                                    queueName = detail.title
+                                )
+                            }
+                        },
+                        onPlay = {
+                            if (!detailTracks.isNullOrEmpty()) {
+                                NatsuyumeEngineManager.playTracks(
+                                    tracks = detailTracks,
+                                    startIndex = 0,
+                                    queueName = detail.title
+                                )
+                            }
+                        },
+                        onShuffle = {
+                            if (!detailTracks.isNullOrEmpty()) {
+                                NatsuyumeEngineManager.playTracks(
+                                    tracks = detailTracks,
+                                    startIndex = 0,
+                                    queueName = detail.title,
+                                    shuffle = true
+                                )
                             }
                         }
                     )
