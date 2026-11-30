@@ -88,14 +88,16 @@ fun DetailHeader(
         }
 
         Box(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = Modifier
                     .wrapContentWidth()
                     .alpha(expandedFraction.coerceIn(0f, 1f)),
-                shape = RoundedCornerShape(24   .dp),
+                shape = RoundedCornerShape(24.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 Text(

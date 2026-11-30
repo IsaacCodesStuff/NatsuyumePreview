@@ -72,7 +72,12 @@ fun QueueScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = 12.dp
+                    )
             ) {
                 QueueProgressIndicator(
                     currentTrack = currentTrackIndex + 1,

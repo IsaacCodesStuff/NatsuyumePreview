@@ -333,9 +333,7 @@ fun UniversalDetailScreen(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
                     expandedFraction = sheetExpansionFraction,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .statusBarsPadding()
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
         }
