@@ -42,12 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
 import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
@@ -343,20 +348,19 @@ fun UniversalDetailScreen(
         val cornerExtension = 32.dp
         val sheetSlideDistancePx = (layoutHeightPx - expandedTopPx).roundToInt()
 
+        val gradientColor = MaterialTheme.colorScheme.surfaceContainer
+
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .offset {
+                .graphicsLayer {
                     val sheetOffset = try {
                         bottomSheetState.requireOffset()
                     } catch (_: IllegalStateException) {
                         partialTopPx
                     }
 
-                    IntOffset(
-                        x = 0,
-                        y = (sheetOffset - gradientHeightPx).roundToInt()
-                    )
+                    translationY = sheetOffset - gradientHeightPx
                 }
                 .fillMaxWidth()
                 .height(gradientHeight + cornerExtension)
@@ -391,15 +395,62 @@ fun UniversalDetailScreen(
                         )
                     }
                 )
-                .background(
-                    Brush.verticalGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color.Transparent,
-                            0.833f to MaterialTheme.colorScheme.surfaceContainer,
-                            1.0f to MaterialTheme.colorScheme.surfaceContainer
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Full-width 160dp gradient terminating at the sheet's top edge.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(gradientHeight)
+                        .background(
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    1.0f to gradientColor
+                                )
+                            )
                         )
-                    )
                 )
-        )
+
+                // 32dp extension masked outside the sheet's 28dp rounded top corners.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(cornerExtension)
+                        .drawBehind {
+                            val cornerPx = 28.dp.toPx()
+                            val overlapPx = 0.75f
+                            val adjustedCornerPx = (cornerPx - overlapPx).coerceAtLeast(0f)
+                            val fullRect = Path().apply {
+                                addRect(Rect(0f, -overlapPx, size.width, size.height))
+                            }
+                            val sheetTop = Path().apply {
+                                addRoundRect(
+                                    RoundRect(
+                                        left = overlapPx,
+                                        top = overlapPx,
+                                        right = size.width - overlapPx,
+                                        bottom = size.height + cornerPx,
+                                        topLeftCornerRadius = CornerRadius(
+                                            adjustedCornerPx,
+                                            adjustedCornerPx
+                                        ),
+                                        topRightCornerRadius = CornerRadius(
+                                            adjustedCornerPx,
+                                            adjustedCornerPx
+                                        )
+                                    )
+                                )
+                            }
+                            val spandrels = Path.combine(
+                                PathOperation.Difference,
+                                fullRect,
+                                sheetTop
+                            )
+                            drawPath(spandrels, color = gradientColor)
+                        }
+                )
+            }
+        }
     }
 }
