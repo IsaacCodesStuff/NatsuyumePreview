@@ -23,8 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
+import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.ui.unit.sp
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
 import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
@@ -34,6 +34,7 @@ import ics.natsuyume.ui.transitions.DetailSharedKeys
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun AlbumsSection(
+    carouselState: CarouselState,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onAlbumClick: (Album) -> Unit
@@ -99,7 +100,7 @@ fun AlbumsSection(
             val cardWidth = maxWidth * 0.85f
 
             HorizontalCenteredHeroCarousel(
-                state = rememberCarouselState { albums.size },
+                state = carouselState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(300.dp),

@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -43,6 +46,7 @@ import ics.natsuyume.ui.widgets.MiniPlayer
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen() {
     // Now Playing transition.
@@ -80,6 +84,11 @@ fun HomeScreen() {
         transitionState = queueTransitionState,
         label = "queueTransition"
     )
+
+    val homeListState = rememberLazyListState()
+    val albumsCarouselState = rememberCarouselState { 3 }
+    val artistsCarouselState = rememberCarouselState { 3 }
+    val playlistsCarouselState = rememberCarouselState { 3 }
 
     // Artwork corner morphing for Now Playing.
     val artworkCornerPercent by remember(
@@ -167,6 +176,7 @@ fun HomeScreen() {
                             .padding(innerPadding)
                     ) {
                         LazyColumn(
+                            state = homeListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 top = 16.dp,
@@ -195,6 +205,7 @@ fun HomeScreen() {
 
                             item {
                                 AlbumsSection(
+                                    carouselState = albumsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onAlbumClick = { album ->
@@ -208,6 +219,7 @@ fun HomeScreen() {
 
                             item {
                                 ArtistsSection(
+                                    carouselState = artistsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onArtistClick = { artist ->
@@ -221,6 +233,7 @@ fun HomeScreen() {
 
                             item {
                                 PlaylistsSection(
+                                    carouselState = playlistsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onPlaylistClick = { playlist ->
