@@ -232,9 +232,7 @@ fun UniversalDetailScreen(
                     ) {
 
                         LazyColumn(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 4.dp),
+                            modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 top = 12.dp,
                                 bottom = 120.dp
