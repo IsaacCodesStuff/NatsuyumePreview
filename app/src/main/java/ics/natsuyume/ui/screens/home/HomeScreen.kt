@@ -22,13 +22,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -51,6 +55,7 @@ import ics.natsuyume.ui.screens.home.sections.ArtistsSection
 import ics.natsuyume.ui.screens.home.sections.PlaylistsSection
 import ics.natsuyume.ui.screens.home.sections.QuickAccessSection
 import ics.natsuyume.ui.screens.nowplaying.NowPlayingScreen
+import ics.natsuyume.ui.screens.queue.QueueScreen
 import ics.natsuyume.ui.screens.universal.detail.UniversalDetailScreen
 import ics.natsuyume.ui.screens.universal.detail.model.Album
 import ics.natsuyume.ui.screens.universal.detail.model.Artist
@@ -61,6 +66,7 @@ import ics.natsuyume.ui.widgets.MiniPlayer
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen() {
     // Now Playing transition.
@@ -93,6 +99,16 @@ fun HomeScreen() {
         mutableStateOf(false)
     }
 
+    // Queue transition.
+    val queueTransitionState = remember {
+        SeekableTransitionState(false)
+    }
+
+    val queueTransition = rememberTransition(
+        transitionState = queueTransitionState,
+        label = "queueTransition"
+    )
+
     val libraryTracks by NatsuyumeEngineManager.libraryTracks.collectAsState()
     val albumLibraryResult = remember(libraryTracks) {
         groupTracksIntoAlbums(libraryTracks)
@@ -100,6 +116,11 @@ fun HomeScreen() {
     val artistLibraryResult = remember(libraryTracks) {
         groupTracksIntoArtists(libraryTracks)
     }
+
+    val homeListState = rememberLazyListState()
+    val albumsCarouselState = rememberCarouselState { albumLibraryResult.albums.size }
+    val artistsCarouselState = rememberCarouselState { artistLibraryResult.artists.size }
+    val playlistsCarouselState = rememberCarouselState { 3 }
 
     // Artwork corner morphing for Now Playing.
     val artworkCornerPercent by remember(
@@ -144,6 +165,25 @@ fun HomeScreen() {
         }
     }
 
+    PredictiveBackHandler(
+        enabled = queueTransitionState.currentState ||
+                queueTransitionState.targetState
+    ) { progress ->
+        try {
+            progress.collect { backEvent ->
+                queueTransitionState.seekTo(
+                    fraction = backEvent.progress,
+                    targetState = false
+                )
+            }
+
+            queueTransitionState.animateTo(false)
+        } catch (e: CancellationException) {
+            queueTransitionState.animateTo(true)
+            throw e
+        }
+    }
+
     SharedTransitionLayout {
         Box(
             modifier = Modifier
@@ -168,6 +208,7 @@ fun HomeScreen() {
                             .padding(innerPadding)
                     ) {
                         LazyColumn(
+                            state = homeListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(
                                 top = 16.dp,
@@ -199,12 +240,19 @@ fun HomeScreen() {
                             }
 
                             item {
-                                QuickAccessSection()
+                                QuickAccessSection(
+                                    onQueuesClick = {
+                                        scope.launch {
+                                            queueTransitionState.animateTo(true)
+                                        }
+                                    }
+                                )
                             }
 
                             item {
                                 AlbumsSection(
                                     albums = albumLibraryResult.albums,
+                                    carouselState = albumsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onAlbumClick = { album ->
@@ -219,6 +267,7 @@ fun HomeScreen() {
                             item {
                                 ArtistsSection(
                                     artists = artistLibraryResult.artists,
+                                    carouselState = artistsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onArtistClick = { artist ->
@@ -232,6 +281,7 @@ fun HomeScreen() {
 
                             item {
                                 PlaylistsSection(
+                                    carouselState = playlistsCarouselState,
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     animatedVisibilityScope = homeVisibilityScope,
                                     onPlaylistClick = { playlist ->
@@ -245,6 +295,23 @@ fun HomeScreen() {
                         }
                     }
                 }
+            }
+
+            // Queue screen.
+            queueTransition.AnimatedVisibility(
+                visible = { it },
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(300))
+            ) {
+                QueueScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    isMiniPlayerVisible = true,
+                    onClose = {
+                        scope.launch {
+                            queueTransitionState.animateTo(false)
+                        }
+                    }
+                )
             }
 
             // Universal detail: destination of shared elements.
@@ -305,7 +372,9 @@ fun HomeScreen() {
             // Existing Now Playing mini-player.
             transition.AnimatedVisibility(
                 visible = { !it },
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding(),
                 enter = fadeIn(animationSpec = tween(300)),
                 exit = fadeOut(animationSpec = tween(300))
             ) {
