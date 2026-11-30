@@ -25,7 +25,9 @@ import ics.natsuyume.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun QuickAccessSection() {
+fun QuickAccessSection(
+    onQueuesClick: () -> Unit
+) {
     data class QuickAccessItem(
         val title: String,
         val icon: Int
@@ -47,6 +49,7 @@ fun QuickAccessSection() {
                 vertical = 12.dp
             )
         )
+
         HorizontalUncontainedCarousel(
             state = rememberCarouselState { items.count() },
             itemWidth = 160.dp,
@@ -60,13 +63,17 @@ fun QuickAccessSection() {
             val cardShape = MaterialTheme.shapes.large
 
             Surface(
+                onClick = {
+                    if (item.title == "Queues") {
+                        onQueuesClick()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxSize()
                     .maskClip(cardShape),
                 shape = cardShape,
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()

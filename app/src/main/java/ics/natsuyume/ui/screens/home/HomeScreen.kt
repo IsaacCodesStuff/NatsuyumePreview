@@ -1,4 +1,3 @@
-
 package ics.natsuyume.ui.screens.home
 
 import androidx.activity.compose.PredictiveBackHandler
@@ -39,6 +38,7 @@ import ics.natsuyume.ui.screens.home.sections.QuickAccessSection
 import ics.natsuyume.ui.screens.nowplaying.NowPlayingScreen
 import ics.natsuyume.ui.screens.universal.detail.UniversalDetailScreen
 import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
+import ics.natsuyume.ui.screens.queue.QueueScreen
 import ics.natsuyume.ui.widgets.MiniPlayer
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
@@ -70,6 +70,16 @@ fun HomeScreen() {
     var selectedDetail by remember {
         mutableStateOf<DetailContent?>(null)
     }
+
+    // Queue transition.
+    val queueTransitionState = remember {
+        SeekableTransitionState(false)
+    }
+
+    val queueTransition = rememberTransition(
+        transitionState = queueTransitionState,
+        label = "queueTransition"
+    )
 
     // Artwork corner morphing for Now Playing.
     val artworkCornerPercent by remember(
@@ -110,6 +120,25 @@ fun HomeScreen() {
             albumTransitionState.animateTo(false)
         } catch (e: CancellationException) {
             albumTransitionState.animateTo(true)
+            throw e
+        }
+    }
+
+    PredictiveBackHandler(
+        enabled = queueTransitionState.currentState ||
+                queueTransitionState.targetState
+    ) { progress ->
+        try {
+            progress.collect { backEvent ->
+                queueTransitionState.seekTo(
+                    fraction = backEvent.progress,
+                    targetState = false
+                )
+            }
+
+            queueTransitionState.animateTo(false)
+        } catch (e: CancellationException) {
+            queueTransitionState.animateTo(true)
             throw e
         }
     }
@@ -155,7 +184,13 @@ fun HomeScreen() {
                             }
 
                             item {
-                                QuickAccessSection()
+                                QuickAccessSection(
+                                    onQueuesClick = {
+                                        scope.launch {
+                                            queueTransitionState.animateTo(true)
+                                        }
+                                    }
+                                )
                             }
 
                             item {
@@ -199,6 +234,23 @@ fun HomeScreen() {
                         }
                     }
                 }
+            }
+
+            // Queue screen.
+            queueTransition.AnimatedVisibility(
+                visible = { it },
+                enter = fadeIn(animationSpec = tween(300)),
+                exit = fadeOut(animationSpec = tween(300))
+            ) {
+                QueueScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    isMiniPlayerVisible = true,
+                    onClose = {
+                        scope.launch {
+                            queueTransitionState.animateTo(false)
+                        }
+                    }
+                )
             }
 
             // Universal detail: destination of shared elements.
