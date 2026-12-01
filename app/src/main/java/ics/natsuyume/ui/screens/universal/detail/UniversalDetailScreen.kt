@@ -102,6 +102,7 @@ fun UniversalDetailScreen(
     onTrackClick: (Int) -> Unit = {},
     onPlay: () -> Unit = {},
     onShuffle: () -> Unit = {},
+    renderOverlay: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
@@ -329,7 +330,7 @@ fun UniversalDetailScreen(
                             modifier = with(sharedTransitionScope) {
                                 Modifier
                                     .renderInSharedTransitionScopeOverlay(
-                                        renderInOverlay = { true },
+                                        renderInOverlay = { renderOverlay },
                                         zIndexInOverlay = 2f
                                     )
                             }
@@ -371,6 +372,7 @@ fun UniversalDetailScreen(
                     sharedTransitionScope = sharedTransitionScope,
                     animatedVisibilityScope = animatedVisibilityScope,
                     expandedFraction = sheetExpansionFraction,
+                    renderOverlay = renderOverlay,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
@@ -403,6 +405,7 @@ fun UniversalDetailScreen(
                 .then(
                     with(sharedTransitionScope) {
                         Modifier.renderInSharedTransitionScopeOverlay(
+                            renderInOverlay = { renderOverlay && isTransitionActive },
                             zIndexInOverlay = 1f
                         )
                     }

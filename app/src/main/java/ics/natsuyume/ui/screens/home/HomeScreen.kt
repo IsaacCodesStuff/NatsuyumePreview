@@ -332,6 +332,7 @@ fun HomeScreen() {
                         sharedTransitionScope = this@SharedTransitionLayout,
                         animatedVisibilityScope = this@AnimatedVisibility,
                         albumTransitionState = albumTransitionState,
+                        renderOverlay = !(transitionState.currentState || transitionState.targetState),
                         onBack = {
                             scope.launch {
                                 albumTransitionState.animateTo(false)

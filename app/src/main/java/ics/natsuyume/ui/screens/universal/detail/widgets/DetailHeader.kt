@@ -39,6 +39,7 @@ fun DetailHeader(
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
     expandedFraction: Float = 0f,
+    renderOverlay: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -49,7 +50,7 @@ fun DetailHeader(
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
                     .renderInSharedTransitionScopeOverlay(
-                        renderInOverlay = { true },
+                        renderInOverlay = { renderOverlay },
                         zIndexInOverlay = 3f
                     )
                     .animateEnterExit(
