@@ -1,7 +1,5 @@
 package ics.natsuyume.ui.screens.universal.detail.model
 
-import androidx.annotation.DrawableRes
-import ics.natsuyume.R
 import ics.natsuyume.core.CoreTrack
 import java.util.Locale
 
@@ -14,8 +12,7 @@ data class ArtistLibraryResult(
 )
 
 fun groupTracksIntoArtists(
-    tracks: List<CoreTrack>,
-    @DrawableRes fallbackArtwork: Int = R.drawable.inorin
+    tracks: List<CoreTrack>
 ): ArtistLibraryResult {
     if (tracks.isEmpty()) {
         return ArtistLibraryResult(
@@ -46,7 +43,7 @@ fun groupTracksIntoArtists(
             id = artistId,
             name = displayName,
             albumCount = albumCount,
-            artwork = fallbackArtwork
+            artwork = null
         )
         artist to sortedTracks
     }.sortedBy { it.first.name.lowercase(Locale.ROOT) }

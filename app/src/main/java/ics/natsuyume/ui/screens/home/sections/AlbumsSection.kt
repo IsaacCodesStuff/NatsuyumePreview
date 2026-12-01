@@ -20,6 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -28,6 +33,7 @@ import ics.natsuyume.R
 import androidx.compose.material3.carousel.CarouselState
 import androidx.compose.material3.carousel.HorizontalCenteredHeroCarousel
 import androidx.compose.ui.unit.sp
+import ics.natsuyume.ui.artwork.ArtworkCache
 import ics.natsuyume.ui.screens.home.widgets.MediaCard
 import ics.natsuyume.ui.screens.home.widgets.SharedMetadataItem
 import ics.natsuyume.ui.screens.universal.detail.model.Album
@@ -106,6 +112,17 @@ fun AlbumsSection(
                     val album = albums.getOrNull(index) ?: return@HorizontalCenteredHeroCarousel
                     val cardShape = RoundedCornerShape(24.dp)
 
+                    var albumArtwork by remember(album.id, album.artwork) {
+                        mutableStateOf(
+                            album.artwork ?: ArtworkCache.peekAlbumArtwork(album.title)
+                        )
+                    }
+                    LaunchedEffect(album.id, album.artwork) {
+                        if (albumArtwork == null) {
+                            albumArtwork = ArtworkCache.getAlbumArtwork(album.title)
+                        }
+                    }
+
                     Surface(
                         modifier = Modifier
                             .fillMaxSize()
@@ -122,7 +139,7 @@ fun AlbumsSection(
                                     sharedContentKey = DetailSharedKeys.metadata(album, it.key)
                                 )
                             },
-                            artwork = album.artwork,
+                            artwork = albumArtwork,
                             onClick = {
                                 onAlbumClick(album)
                             },

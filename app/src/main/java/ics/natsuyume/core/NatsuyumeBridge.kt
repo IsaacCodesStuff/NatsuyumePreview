@@ -36,4 +36,6 @@ object NatsuyumeBridge {
     external fun nativeGetAllSongsPlaylistId(): Int
     external fun nativeOpenFilesInNewQueue(paths: Array<String>, name: String, shuffle: Boolean)
     external fun nativeJumpToTrack(index: Int)
+    external fun nativeGetTrackArtwork(path: String): ByteArray?
+    external fun nativeGetAlbumArtwork(albumName: String): ByteArray?
 }

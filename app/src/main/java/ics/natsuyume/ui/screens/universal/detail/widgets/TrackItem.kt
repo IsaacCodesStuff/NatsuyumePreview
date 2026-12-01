@@ -1,7 +1,5 @@
 package ics.natsuyume.ui.screens.universal.detail.widgets
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,13 +25,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
+import ics.natsuyume.ui.artwork.ArtworkLoader
 
 data class AlbumTrack(
     val number: Int?,
     val title: String,
     val artist: String,
     val duration: String,
-    @DrawableRes val artwork: Int
+    val artwork: Any? = null
 )
 
 @Composable
@@ -73,8 +72,8 @@ fun TrackItem(
             )
         }
 
-        Image(
-            painter = painterResource(track.artwork),
+        ArtworkLoader(
+            artwork = track.artwork ?: R.drawable.albumcover,
             contentDescription = "${track.title} artwork",
             modifier = Modifier
                 .size(48.dp)

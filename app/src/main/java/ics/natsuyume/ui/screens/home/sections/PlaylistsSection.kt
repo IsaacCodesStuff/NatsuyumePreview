@@ -43,22 +43,19 @@ fun PlaylistsSection(
             id = "natsuyume",
             name = "Natsuyume",
             songCount = 4,
-            duration = "16:40",
-            artwork = R.drawable.albumcover
+            duration = "16:40"
         ),
         Playlist(
             id = "bing_chilling",
             name = "Bing chilling",
             songCount = 17,
-            duration = "1:04:12",
-            artwork = R.drawable.heart_bookmark
+            duration = "1:04:12"
         ),
         Playlist(
             id = "racist_chinese_songs_asmr",
             name = "Racist Chinese songs ASMR",
             songCount = 9,
-            duration = "34:25",
-            artwork = R.drawable.turquoise
+            duration = "34:25"
         )
     )
 

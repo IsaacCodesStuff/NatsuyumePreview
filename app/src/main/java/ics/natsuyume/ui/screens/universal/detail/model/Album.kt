@@ -1,7 +1,5 @@
 package ics.natsuyume.ui.screens.universal.detail.model
 
-import androidx.annotation.DrawableRes
-
 data class Album(
     override val id: String,
     override val title: String,
@@ -9,7 +7,7 @@ data class Album(
     val songCount: Int,
     val year: Int = 0,
     val duration: String,
-    @param:DrawableRes override val artwork: Int
+    override val artwork: Any? = null
 ) : DetailContent {
     override val subtitle: String
         get() = artist

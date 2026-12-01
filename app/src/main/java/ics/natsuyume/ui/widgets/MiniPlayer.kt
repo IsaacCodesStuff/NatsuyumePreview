@@ -56,6 +56,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
 import ics.natsuyume.R
+import ics.natsuyume.ui.artwork.ArtworkLoader
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -63,6 +64,7 @@ fun MiniPlayer(
     title: String,
     artist: String,
     album: String,
+    artwork: Any? = null,
     isPlaying: Boolean,
     progress: Float,
     onPlayPauseClick: () -> Unit,
@@ -178,8 +180,8 @@ fun MiniPlayer(
                                 trackColor = MaterialTheme.colorScheme.surfaceVariant
                             )
 
-                            Image(
-                                painter = painterResource(R.drawable.albumcover),
+                            ArtworkLoader(
+                                artwork = artwork ?: R.drawable.albumcover,
                                 contentDescription = "Album cover",
                                 modifier = Modifier
                                     .size(artworkImageSize)

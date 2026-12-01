@@ -9,6 +9,7 @@
 
 #include "natsuyumecore.h"
 #include "coretypes.h"
+#include "metadata.h"
 
 #define LOG_TAG "NatsuyumeBridge"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO,  LOG_TAG, __VA_ARGS__)
@@ -91,6 +92,25 @@ jobject createJavaCoreTrack(JNIEnv *env, const Natsuyume::CoreTrack &track) {
     env->DeleteLocalRef(artistStr);
     env->DeleteLocalRef(albumStr);
     return obj;
+}
+
+jbyteArray createJavaByteArray(JNIEnv *env, const std::vector<uint8_t> &bytes) {
+    if (bytes.empty()) {
+        return nullptr;
+    }
+
+    jbyteArray arr = env->NewByteArray(static_cast<jsize>(bytes.size()));
+    if (!arr) {
+        return nullptr;
+    }
+
+    env->SetByteArrayRegion(
+        arr,
+        0,
+        static_cast<jsize>(bytes.size()),
+        reinterpret_cast<const jbyte *>(bytes.data())
+    );
+    return arr;
 }
 
 // Safe callback dispatch using local reference and lifetime protection
@@ -574,6 +594,71 @@ Java_ics_natsuyume_core_NatsuyumeBridge_nativeJumpToTrack(JNIEnv * /* env */, jo
         g_core->jumpToTrack(static_cast<int>(index));
     } catch (...) {
         LOGE("nativeJumpToTrack: exception in g_core->jumpToTrack()");
+    }
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetTrackArtwork(JNIEnv *env, jobject /* thiz */, jstring jpath) {
+    if (!jpath) return nullptr;
+
+    const char *pathChars = env->GetStringUTFChars(jpath, nullptr);
+    if (!pathChars) return nullptr;
+    std::string path(pathChars);
+    env->ReleaseStringUTFChars(jpath, pathChars);
+
+    if (path.empty()) return nullptr;
+
+    try {
+        Track track = Metadata::read(path, true);
+        if (!track.hasCoverArt()) {
+            return nullptr;
+        }
+        return createJavaByteArray(env, track.coverArtData);
+    } catch (...) {
+        LOGE("nativeGetTrackArtwork: exception reading artwork for %s", path.c_str());
+        return nullptr;
+    }
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetAlbumArtwork(JNIEnv *env, jobject /* thiz */, jstring jalbumName) {
+    if (!jalbumName) return nullptr;
+
+    const char *albumChars = env->GetStringUTFChars(jalbumName, nullptr);
+    if (!albumChars) return nullptr;
+    std::string albumName(albumChars);
+    env->ReleaseStringUTFChars(jalbumName, albumChars);
+
+    if (albumName.empty()) return nullptr;
+
+    std::string firstTrackPath;
+    {
+        std::lock_guard<std::mutex> lock(g_apiMutex);
+        if (!g_core) return nullptr;
+        try {
+            std::vector<Natsuyume::CoreTrack> tracks = g_core->tracksForAlbum(albumName);
+            if (!tracks.empty()) {
+                firstTrackPath = tracks.front().path;
+            }
+        } catch (...) {
+            LOGE("nativeGetAlbumArtwork: exception querying tracksForAlbum for %s", albumName.c_str());
+            return nullptr;
+        }
+    }
+
+    if (firstTrackPath.empty()) {
+        return nullptr;
+    }
+
+    try {
+        Track track = Metadata::read(firstTrackPath, true);
+        if (!track.hasCoverArt()) {
+            return nullptr;
+        }
+        return createJavaByteArray(env, track.coverArtData);
+    } catch (...) {
+        LOGE("nativeGetAlbumArtwork: exception reading artwork for %s", firstTrackPath.c_str());
+        return nullptr;
     }
 }
 

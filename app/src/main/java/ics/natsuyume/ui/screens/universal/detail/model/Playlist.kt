@@ -1,13 +1,11 @@
 package ics.natsuyume.ui.screens.universal.detail.model
 
-import androidx.annotation.DrawableRes
-
 data class Playlist(
     override val id: String,
     val name: String,
     val songCount: Int,
     val duration: String,
-    @param:DrawableRes override val artwork: Int
+    override val artwork: Any? = null
 ) : DetailContent {
     override val title: String
         get() = name

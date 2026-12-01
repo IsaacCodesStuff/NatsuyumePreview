@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
 import ics.natsuyume.core.NatsuyumeEngineManager
+import ics.natsuyume.ui.artwork.ArtworkCache
 import ics.natsuyume.ui.screens.dev.DeveloperPanelScreen
 import ics.natsuyume.ui.screens.home.sections.AlbumsSection
 import ics.natsuyume.ui.screens.home.sections.ArtistsSection
@@ -465,10 +467,20 @@ private fun HomeMiniPlayer(
     val displayArtist = track.artist.ifBlank { "Unknown Artist" }
     val displayAlbum = track.album.ifBlank { "Unknown Album" }
 
+    var trackArtwork by remember(track.path) {
+        mutableStateOf<Any?>(ArtworkCache.peekTrackArtwork(track.path))
+    }
+    LaunchedEffect(track.path) {
+        if (trackArtwork == null) {
+            trackArtwork = ArtworkCache.getTrackArtwork(track.path)
+        }
+    }
+
     MiniPlayer(
         title = displayTitle,
         artist = displayArtist,
         album = displayAlbum,
+        artwork = trackArtwork,
         isPlaying = isPlaying,
         progress = progress,
         onPlayPauseClick = { NatsuyumeEngineManager.togglePlayPause() },

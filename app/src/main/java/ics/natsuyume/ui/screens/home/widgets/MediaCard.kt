@@ -1,5 +1,6 @@
 package ics.natsuyume.ui.screens.home.widgets
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionScope
@@ -45,7 +46,8 @@ data class SharedMetadataItem(
 fun MediaCard(
     title: String,
     subtitle: String? = null,
-    artwork: Int,
+    artwork: Any?,
+    @DrawableRes fallbackArtwork: Int = R.drawable.albumcover,
     metadata: String? = null,
     sharedMetadata: List<SharedMetadataItem> = emptyList(),
     onClick: () -> Unit,
@@ -155,7 +157,7 @@ fun MediaCard(
             modifier = Modifier.fillMaxSize()
         ) {
             ArtworkLoader(
-                artwork = artwork,
+                artwork = artwork ?: fallbackArtwork,
                 contentDescription = null,
                 modifier = artworkModifier
             )

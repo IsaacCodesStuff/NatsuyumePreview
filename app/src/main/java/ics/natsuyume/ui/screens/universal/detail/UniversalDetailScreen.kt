@@ -59,7 +59,11 @@ import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
 import ics.natsuyume.core.CoreTrack
 import ics.natsuyume.core.NatsuyumeEngineManager
+import ics.natsuyume.ui.artwork.ArtworkCache
+import ics.natsuyume.ui.screens.universal.detail.model.Album
+import ics.natsuyume.ui.screens.universal.detail.model.Artist
 import ics.natsuyume.ui.screens.universal.detail.model.DetailContent
+import ics.natsuyume.ui.screens.universal.detail.model.Playlist
 import ics.natsuyume.ui.screens.universal.detail.model.formatAlbumDuration
 import ics.natsuyume.ui.screens.universal.detail.widgets.AlbumTrack
 import ics.natsuyume.ui.screens.universal.detail.widgets.DetailActions
@@ -107,6 +111,24 @@ fun UniversalDetailScreen(
 ) {
     val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
     val isEnginePlaying by NatsuyumeEngineManager.isPlaying.collectAsState()
+    var loadedDetailArtwork by remember(content.id, content.artwork) {
+        mutableStateOf(
+            content.artwork ?: if (content is Album) {
+                ArtworkCache.peekAlbumArtwork(content.title)
+            } else {
+                null
+            }
+        )
+    }
+    LaunchedEffect(content.id, content.artwork) {
+        if (loadedDetailArtwork == null && content is Album) {
+            loadedDetailArtwork = ArtworkCache.getAlbumArtwork(content.title)
+        }
+    }
+    val resolvedArtwork = loadedDetailArtwork ?: when (content) {
+        is Artist -> R.drawable.inorin
+        is Album, is Playlist -> R.drawable.albumcover
+    }
     val bottomSheetState = rememberBottomSheetState(
         initialValue = SheetValue.PartiallyExpanded,
         enabledValues = setOf(
@@ -266,6 +288,16 @@ fun UniversalDetailScreen(
                                         "Unknown Artist"
                                     }
                                     val isCurrent = currentTrack?.path == coreTrack.path
+                                    var trackArtwork by remember(coreTrack.path) {
+                                        mutableStateOf<Any?>(
+                                            ArtworkCache.peekTrackArtwork(coreTrack.path)
+                                        )
+                                    }
+                                    LaunchedEffect(coreTrack.path) {
+                                        if (trackArtwork == null) {
+                                            trackArtwork = ArtworkCache.getTrackArtwork(coreTrack.path)
+                                        }
+                                    }
 
                                     TrackItem(
                                         track = AlbumTrack(
@@ -273,7 +305,7 @@ fun UniversalDetailScreen(
                                             title = displayTitle,
                                             artist = displayArtist,
                                             duration = formatAlbumDuration(coreTrack.duration),
-                                            artwork = content.artwork
+                                            artwork = trackArtwork
                                         ),
                                         isCurrentTrack = isCurrent,
                                         isPlaying = isCurrent && isEnginePlaying,
@@ -318,7 +350,7 @@ fun UniversalDetailScreen(
                             .height(480.dp)
                     ) {
                         DetailArtwork(
-                            artwork = content.artwork,
+                            artwork = resolvedArtwork,
                             title = content.title,
                             sharedContentKey = DetailSharedKeys.artwork(content),
                             sharedTransitionScope = sharedTransitionScope,

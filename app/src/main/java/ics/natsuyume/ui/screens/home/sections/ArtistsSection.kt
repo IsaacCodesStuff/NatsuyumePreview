@@ -122,6 +122,7 @@ fun ArtistsSection(
                                 )
                             },
                             artwork = artist.artwork,
+                            fallbackArtwork = R.drawable.inorin,
                             onClick = {
                                 onArtistClick(artist)
                             },

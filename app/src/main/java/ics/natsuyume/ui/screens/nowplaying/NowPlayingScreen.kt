@@ -33,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.core.NatsuyumeEngineManager
+import ics.natsuyume.ui.artwork.ArtworkCache
 import ics.natsuyume.ui.screens.nowplaying.widgets.NowPlayingHeader
 import ics.natsuyume.ui.screens.nowplaying.widgets.PlaybackControlsSheet
 import ics.natsuyume.ui.screens.nowplaying.widgets.PlaybackSource
@@ -64,6 +65,16 @@ fun NowPlayingScreen(
     val displayTitle = currentTrack?.let { it.title.ifBlank { it.path.substringAfterLast('/') } } ?: "No Track"
     val displayArtist = currentTrack?.artist?.ifBlank { "Unknown Artist" } ?: "Unknown Artist"
     val displayAlbum = currentTrack?.album?.ifBlank { "Unknown Album" } ?: "Unknown Album"
+
+    val trackPath = currentTrack?.path
+    var trackArtwork by remember(trackPath) {
+        mutableStateOf<Any?>(trackPath?.let { ArtworkCache.peekTrackArtwork(it) })
+    }
+    LaunchedEffect(trackPath) {
+        if (trackArtwork == null && !trackPath.isNullOrBlank()) {
+            trackArtwork = ArtworkCache.getTrackArtwork(trackPath)
+        }
+    }
 
     val contentBottomPadding by animateDpAsState(
         targetValue = if (isQuickSettingsExpanded) 380.dp else 240.dp,
@@ -183,6 +194,7 @@ fun NowPlayingScreen(
                     verticalArrangement = Arrangement.Center
                 ) {
                     TrackArtwork(
+                        artwork = trackArtwork,
                         sharedTransitionScope = sharedTransitionScope,
                         animatedVisibilityScope = animatedVisibilityScope,
                         artworkCornerPercent = artworkCornerPercent
