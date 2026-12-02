@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -40,7 +39,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -74,6 +72,8 @@ import androidx.lifecycle.LifecycleOwner
 import ics.natsuyume.R
 import ics.natsuyume.core.CoreTrack
 import ics.natsuyume.core.NatsuyumeEngineManager
+import ics.natsuyume.core.SafFolderResolution
+import ics.natsuyume.core.SafFolderResolver
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -101,30 +101,10 @@ fun DeveloperPanelScreen(
     val scanningFile by NatsuyumeEngineManager.scanningFile.collectAsState()
     val libraryTracks by NatsuyumeEngineManager.libraryTracks.collectAsState()
 
-    // SAF folder picker state
-    var selectedFolderUri by remember { mutableStateOf<Uri?>(null) }
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            selectedFolderUri = uri
-            try {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (e: Exception) {
-                Log.w("DevPanel", "Could not persist URI permission: ${e.message}")
-            }
-        }
-    }
-
-    // Direct POSIX filesystem path state for testing
-    val defaultMusicPath = remember {
-        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC)?.absolutePath
-            ?: "/storage/emulated/0/Music"
-    }
-    var posixPathInput by remember { mutableStateOf(defaultMusicPath) }
+    // SAF folder resolution state
+    var resolvedFolderPath by remember { mutableStateOf<String?>(null) }
+    var resolvedFolderLabel by remember { mutableStateOf<String?>(null) }
+    var resolutionError by remember { mutableStateOf<String?>(null) }
 
     // Runtime Storage/Audio Permission Handling
     val requiredPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -173,17 +153,16 @@ fun DeveloperPanelScreen(
         contract = ActivityResultContracts.RequestPermission()
     ) { isGranted ->
         hasPermission = isGranted
+        val shouldStartPendingScan = pendingScanAfterPermission
+        pendingScanAfterPermission = false
         if (isGranted) {
             showPermissionRationale = false
             permissionDeniedPermanently = false
-            if (pendingScanAfterPermission) {
-                pendingScanAfterPermission = false
-                if (posixPathInput.isNotBlank()) {
-                    NatsuyumeEngineManager.scanFolder(posixPathInput.trim())
-                }
+            val targetPath = resolvedFolderPath
+            if (shouldStartPendingScan && targetPath != null && isInitialized && !isScanning) {
+                NatsuyumeEngineManager.scanFolder(targetPath)
             }
         } else {
-            pendingScanAfterPermission = false
             if (activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, requiredPermission)) {
                 permissionDeniedPermanently = true
                 showPermissionRationale = false
@@ -194,22 +173,58 @@ fun DeveloperPanelScreen(
         }
     }
 
-    val onScanClick: () -> Unit = {
+    val startScanWithPermissionCheck: (String) -> Unit = { targetPath ->
         val granted = ContextCompat.checkSelfPermission(context, requiredPermission) == PackageManager.PERMISSION_GRANTED
         hasPermission = granted
         if (granted) {
             showPermissionRationale = false
             permissionDeniedPermanently = false
-            if (posixPathInput.isNotBlank()) {
-                NatsuyumeEngineManager.scanFolder(posixPathInput.trim())
+            if (isInitialized && !isScanning) {
+                NatsuyumeEngineManager.scanFolder(targetPath)
             }
         } else {
             if (activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, requiredPermission) && permissionDeniedPermanently) {
-                // Permanently denied - user sees settings button in UI, don't spam request
+                pendingScanAfterPermission = false
             } else {
                 pendingScanAfterPermission = true
                 permissionLauncher.launch(requiredPermission)
             }
+        }
+    }
+
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (e: Exception) {
+                Log.w("DevPanel", "Could not persist URI permission: ${e.message}")
+            }
+
+            when (val resolution = SafFolderResolver.resolveTreeUri(context, uri)) {
+                is SafFolderResolution.Success -> {
+                    resolvedFolderPath = resolution.posixPath
+                    resolvedFolderLabel = resolution.displayName
+                    resolutionError = null
+                    startScanWithPermissionCheck(resolution.posixPath)
+                }
+                is SafFolderResolution.Failure -> {
+                    resolvedFolderPath = null
+                    resolvedFolderLabel = null
+                    resolutionError = resolution.reason
+                    pendingScanAfterPermission = false
+                }
+            }
+        }
+    }
+
+    val onScanClick: () -> Unit = {
+        resolvedFolderPath?.let { path ->
+            startScanWithPermissionCheck(path)
         }
     }
 
@@ -379,9 +394,9 @@ fun DeveloperPanelScreen(
                                         text = if (permissionDeniedPermanently) {
                                             "Audio permission ($permissionName) was denied. Android requires enabling it manually in App Settings to allow the native scanner to read music."
                                         } else if (showPermissionRationale) {
-                                            "Audio permission ($permissionName) is required so the native Engine can discover local audio files in your music directories."
+                                            "Natsuyume needs audio access ($permissionName) to scan the selected music folder."
                                         } else {
-                                            "Audio permission ($permissionName) has not been granted yet. Tap below or tap 'Scan Folder' to grant permission."
+                                            "Audio permission ($permissionName) is required to scan the selected folder."
                                         },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer
@@ -421,62 +436,63 @@ fun DeveloperPanelScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(text = "SAF Tree Picker:", fontWeight = FontWeight.Medium)
+                            Text(text = "Music Folder:", fontWeight = FontWeight.Medium)
                             Button(
                                 onClick = { folderPickerLauncher.launch(null) },
-                                enabled = !isScanning
+                                enabled = isInitialized && !isScanning
                             ) {
-                                Text("Select Folder (SAF)")
+                                Text("Select Music Folder")
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "Selected SAF URI:\n${selectedFolderUri?.toString() ?: "(No folder selected yet)"}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = if (selectedFolderUri != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Compatibility Note / Incompatibility Warning Banner
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "SAF Compatibility Limitation:",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = "The SAF returns a content:// Tree URI. The existing C++ Engine (FileIndexer::doScan) operates strictly on POSIX filesystem paths (std::filesystem::recursive_directory_iterator) and does not support content:// URIs. Passing a content:// URI directly to nativeScanFolder() will fail (fs::exists returns false).",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onErrorContainer
-                                )
+                            text = if (resolvedFolderLabel != null) {
+                                "Selected Folder: $resolvedFolderLabel"
+                            } else {
+                                "Selected Folder: (No folder selected yet)"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (resolvedFolderLabel != null) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
                             }
+                        )
+                        if (resolvedFolderPath != null) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = resolvedFolderPath ?: "",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        // POSIX Filesystem Path Field
-                        Text(text = "Direct POSIX Filesystem Path:", fontWeight = FontWeight.Medium)
-                        Spacer(modifier = Modifier.height(4.dp))
-                        OutlinedTextField(
-                            value = posixPathInput,
-                            onValueChange = { posixPathInput = it },
-                            label = { Text("Filesystem Path") },
-                            placeholder = { Text("/storage/emulated/0/Music") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true,
-                            enabled = !isScanning,
-                            textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace)
-                        )
+                        val currentError = resolutionError
+                        if (currentError != null) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(8.dp),
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(12.dp)) {
+                                    Text(
+                                        text = "Folder Not Supported",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = currentError,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
 
                         Spacer(modifier = Modifier.height(10.dp))
 
@@ -484,9 +500,9 @@ fun DeveloperPanelScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = onScanClick,
-                                enabled = isInitialized && !isScanning && posixPathInput.isNotBlank()
+                                enabled = isInitialized && !isScanning && resolvedFolderPath != null
                             ) {
-                                Text(if (isScanning) "Scanning..." else "Scan Folder")
+                                Text(if (isScanning) "Scanning..." else "Rescan Folder")
                             }
 
                             if (isScanning) {
