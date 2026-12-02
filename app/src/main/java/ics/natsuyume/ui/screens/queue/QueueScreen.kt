@@ -1,10 +1,5 @@
 package ics.natsuyume.ui.screens.queue
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,37 +12,25 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import ics.natsuyume.R
+import ics.natsuyume.core.NatsuyumeEngineManager
+import ics.natsuyume.ui.artwork.ArtworkCache
 import ics.natsuyume.ui.screens.queue.widgets.QueueFabMenu
 import ics.natsuyume.ui.screens.queue.widgets.QueueFloatingToolbar
-import ics.natsuyume.ui.screens.queue.widgets.QueueHeader
 import ics.natsuyume.ui.screens.queue.widgets.QueueProgressIndicator
 import ics.natsuyume.ui.screens.queue.widgets.QueueTrackItem
-import ics.natsuyume.ui.widgets.MiniPlayer
-
-private data class SampleQueueTrack(
-    val title: String,
-    val artist: String,
-    val duration: String,
-    val artwork: Int
-)
-
-private val sampleQueueTracks = listOf(
-    SampleQueueTrack("夏夢", "水瀬いのり", "4:59", R.drawable.albumcover),
-    SampleQueueTrack("アイマイモコ", "水瀬いのり", "3:54", R.drawable.albumcover),
-    SampleQueueTrack("Turquoise", "水瀬いのり", "4:12", R.drawable.albumcover),
-    SampleQueueTrack("春空", "水瀬いのり", "4:36", R.drawable.albumcover),
-    SampleQueueTrack("Starlight Museum", "水瀬いのり", "3:48", R.drawable.albumcover)
-)
+import ics.natsuyume.ui.screens.universal.detail.model.formatAlbumDuration
 
 @Composable
 fun QueueScreen(
@@ -55,8 +38,17 @@ fun QueueScreen(
     isMiniPlayerVisible: Boolean = true,
     onClose: () -> Unit = {}
 ) {
-    var currentTrackIndex by remember {
-        mutableIntStateOf(0)
+    val queueTracks by NatsuyumeEngineManager.queueTracks.collectAsState()
+    val queueTrackIndex by NatsuyumeEngineManager.queueTrackIndex.collectAsState()
+    val currentTrack by NatsuyumeEngineManager.currentTrack.collectAsState()
+    val isPlaying by NatsuyumeEngineManager.isPlaying.collectAsState()
+
+    val hasMiniPlayer = isMiniPlayerVisible && currentTrack != null
+
+    val activeIndex = when {
+        queueTrackIndex in queueTracks.indices -> queueTrackIndex
+        currentTrack != null -> queueTracks.indexOfFirst { it.path == currentTrack?.path }
+        else -> -1
     }
 
     Box(
@@ -80,8 +72,8 @@ fun QueueScreen(
                     )
             ) {
                 QueueProgressIndicator(
-                    currentTrack = currentTrackIndex + 1,
-                    totalTracks = sampleQueueTracks.size,
+                    currentTrack = if (activeIndex >= 0) activeIndex + 1 else 0,
+                    totalTracks = queueTracks.size,
                     onBackClick = onClose,
                     onQueueClick = {
                         // Queue selector will be implemented later.
@@ -90,30 +82,71 @@ fun QueueScreen(
             }
 
             // Track list
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    top = 8.dp,
-                    end = 16.dp,
-                    bottom = if (isMiniPlayerVisible) 200.dp else 96.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                itemsIndexed(sampleQueueTracks) { index, track ->
-                    QueueTrackItem(
-                        title = track.title,
-                        artist = track.artist,
-                        duration = track.duration,
-                        artwork = track.artwork,
-                        isCurrentTrack = index == currentTrackIndex,
-                        isPlaying = index == currentTrackIndex,
-                        onClick = {
-                            currentTrackIndex = index
-                        }
+            if (queueTracks.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            bottom = if (hasMiniPlayer) 200.dp else 96.dp
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No tracks in queue",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = 8.dp,
+                        end = 16.dp,
+                        bottom = if (hasMiniPlayer) 200.dp else 96.dp
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    itemsIndexed(
+                        items = queueTracks,
+                        key = { index, track -> "${index}_${track.path}" }
+                    ) { index, track ->
+                        val displayTitle = track.title.ifBlank {
+                            track.path.substringAfterLast('/')
+                        }
+                        val displayArtist = track.artist.ifBlank {
+                            "Unknown Artist"
+                        }
+                        val displayDuration = formatAlbumDuration(track.duration)
+                        val isCurrent = index == activeIndex
+
+                        var trackArtwork by remember(track.path) {
+                            mutableStateOf<Any?>(ArtworkCache.peekTrackArtwork(track.path))
+                        }
+                        LaunchedEffect(track.path) {
+                            if (trackArtwork == null) {
+                                trackArtwork = ArtworkCache.getTrackArtwork(track.path)
+                            }
+                        }
+
+                        QueueTrackItem(
+                            title = displayTitle,
+                            artist = displayArtist,
+                            duration = displayDuration,
+                            artwork = trackArtwork,
+                            isCurrentTrack = isCurrent,
+                            isPlaying = isCurrent && isPlaying,
+                            onClick = {
+                                NatsuyumeEngineManager.jumpToTrackByPath(track.path)
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -122,20 +155,20 @@ fun QueueScreen(
         QueueFabMenu(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(bottom = if (isMiniPlayerVisible) 184.dp else 80.dp)
+                .padding(bottom = if (hasMiniPlayer) 184.dp else 80.dp)
         )
 
         // Queue floating toolbar
         QueueFloatingToolbar(
-            isPlaying = true,
-            onPlayClick = {},
+            isPlaying = isPlaying,
+            onPlayClick = { NatsuyumeEngineManager.togglePlayPause() },
             onCloseClick = onClose,
             onAddSongClick = {},
             onSortClick = {},
             onSavePlaylistClick = {},
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = if (isMiniPlayerVisible) 120.dp else 16.dp)
+                .padding(bottom = if (hasMiniPlayer) 120.dp else 16.dp)
                 .zIndex(1f)
         )
     }

@@ -46,6 +46,7 @@ jmethodID g_midOnTrackChanged         = nullptr;
 jmethodID g_midOnScanningChanged      = nullptr;
 jmethodID g_midOnScanProgressChanged  = nullptr;
 jmethodID g_midOnLibraryChanged       = nullptr;
+jmethodID g_midOnQueueChanged         = nullptr;
 
 // Helper: Obtain JNIEnv for the current thread, attaching as daemon if needed
 JNIEnv *getOrAttachJniEnv() {
@@ -111,6 +112,22 @@ jbyteArray createJavaByteArray(JNIEnv *env, const std::vector<uint8_t> &bytes) {
         reinterpret_cast<const jbyte *>(bytes.data())
     );
     return arr;
+}
+
+jobjectArray createJavaCoreTrackArray(JNIEnv *env, const std::vector<Natsuyume::CoreTrack> &tracks) {
+    jsize count = static_cast<jsize>(tracks.size());
+    jobjectArray array = env->NewObjectArray(count, g_coreTrackClass, nullptr);
+    if (!array) return nullptr;
+
+    for (jsize i = 0; i < count; ++i) {
+        jobject item = createJavaCoreTrack(env, tracks[i]);
+        env->SetObjectArrayElement(array, i, item);
+        if (item) {
+            env->DeleteLocalRef(item);
+        }
+    }
+
+    return array;
 }
 
 // Safe callback dispatch using local reference and lifetime protection
@@ -211,6 +228,14 @@ void setupEngineCallbacks(Natsuyume::NatsuyumeCore *core) {
             }
         });
     };
+
+    core->callbacks.onQueueChanged = []() {
+        dispatchCallback([](JNIEnv *env, jobject listener) {
+            if (g_midOnQueueChanged) {
+                env->CallVoidMethod(listener, g_midOnQueueChanged);
+            }
+        });
+    };
 }
 
 } // namespace
@@ -260,6 +285,7 @@ JNIEXPORT jint JNI_OnLoad(JavaVM *vm, void *reserved) {
     g_midOnScanningChanged      = env->GetMethodID(g_listenerClass, "onScanningChanged",      "(Z)V");
     g_midOnScanProgressChanged  = env->GetMethodID(g_listenerClass, "onScanProgressChanged",  "(IILjava/lang/String;)V");
     g_midOnLibraryChanged       = env->GetMethodID(g_listenerClass, "onLibraryChanged",       "()V");
+    g_midOnQueueChanged         = env->GetMethodID(g_listenerClass, "onQueueChanged",         "()V");
 
     LOGI("JNI_OnLoad completed successfully");
     return JNI_VERSION_1_6;
@@ -518,19 +544,7 @@ Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetTracksForPlaylist(JNIEnv *env, 
         }
     }
 
-    jsize count = static_cast<jsize>(tracks.size());
-    jobjectArray array = env->NewObjectArray(count, g_coreTrackClass, nullptr);
-    if (!array) return nullptr;
-
-    for (jsize i = 0; i < count; ++i) {
-        jobject item = createJavaCoreTrack(env, tracks[i]);
-        env->SetObjectArrayElement(array, i, item);
-        if (item) {
-            env->DeleteLocalRef(item);
-        }
-    }
-
-    return array;
+    return createJavaCoreTrackArray(env, tracks);
 }
 
 JNIEXPORT jint JNICALL
@@ -659,6 +673,55 @@ Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetAlbumArtwork(JNIEnv *env, jobje
     } catch (...) {
         LOGE("nativeGetAlbumArtwork: exception reading artwork for %s", firstTrackPath.c_str());
         return nullptr;
+    }
+}
+
+JNIEXPORT jobjectArray JNICALL
+Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetQueueTracks(JNIEnv *env, jobject /* thiz */) {
+    std::vector<Natsuyume::CoreTrack> tracks;
+    {
+        std::lock_guard<std::mutex> lock(g_apiMutex);
+        if (g_core) {
+            try {
+                tracks = g_core->trackList();
+            } catch (...) {
+                LOGE("nativeGetQueueTracks: exception");
+            }
+        }
+    }
+
+    return createJavaCoreTrackArray(env, tracks);
+}
+
+JNIEXPORT jint JNICALL
+Java_ics_natsuyume_core_NatsuyumeBridge_nativeGetPlayingTrackIndex(JNIEnv * /* env */, jobject /* thiz */) {
+    std::lock_guard<std::mutex> lock(g_apiMutex);
+    if (!g_core) return -1;
+    try {
+        return static_cast<jint>(g_core->viewedTrackIndex());
+    } catch (...) {
+        LOGE("nativeGetPlayingTrackIndex: exception");
+        return -1;
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_ics_natsuyume_core_NatsuyumeBridge_nativeJumpToTrackByPath(JNIEnv *env, jobject /* thiz */, jstring jpath) {
+    if (!jpath) return;
+
+    const char *pathChars = env->GetStringUTFChars(jpath, nullptr);
+    if (!pathChars) return;
+    std::string path(pathChars);
+    env->ReleaseStringUTFChars(jpath, pathChars);
+
+    if (path.empty()) return;
+
+    std::lock_guard<std::mutex> lock(g_apiMutex);
+    if (!g_core) return;
+    try {
+        g_core->jumpToTrackByPath(path);
+    } catch (...) {
+        LOGE("nativeJumpToTrackByPath: exception in g_core->jumpToTrackByPath()");
     }
 }
 

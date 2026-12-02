@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 object NatsuyumeEngineManager : NatsuyumeBridgeListener {
     private const val TAG = "NatsuyumeEngineManager"
@@ -47,6 +48,14 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
     private val _libraryTracks = MutableStateFlow<List<CoreTrack>>(emptyList())
     val libraryTracks: StateFlow<List<CoreTrack>> = _libraryTracks.asStateFlow()
 
+    private val _queueTracks = MutableStateFlow<List<CoreTrack>>(emptyList())
+    val queueTracks: StateFlow<List<CoreTrack>> = _queueTracks.asStateFlow()
+
+    private val _queueTrackIndex = MutableStateFlow(-1)
+    val queueTrackIndex: StateFlow<Int> = _queueTrackIndex.asStateFlow()
+
+    private val queueReloadGeneration = AtomicLong(0L)
+
     @Synchronized
     fun init(context: Context): Boolean {
         if (_isInitialized.value) {
@@ -64,6 +73,7 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
             _isInitialized.value = true
             reloadLibraryTracks()
             syncCurrentState()
+            reloadQueueState()
             Log.i(TAG, "NatsuyumeEngine initialized successfully")
         } else {
             Log.e(TAG, "Failed to initialize NatsuyumeEngine")
@@ -134,6 +144,7 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
             if (activeTrack != null && activeTrack.duration > 0) {
                 _duration.value = activeTrack.duration
             }
+            reloadQueueState()
         }
     }
 
@@ -148,8 +159,17 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
     }
 
     fun jumpToTrack(index: Int) {
-        if (!_isInitialized.value) return
-        NatsuyumeBridge.nativeJumpToTrack(index)
+        if (!_isInitialized.value || index < 0) return
+        scope.launch(Dispatchers.IO) {
+            NatsuyumeBridge.nativeJumpToTrack(index)
+        }
+    }
+
+    fun jumpToTrackByPath(path: String) {
+        if (!_isInitialized.value || path.isBlank()) return
+        scope.launch(Dispatchers.IO) {
+            NatsuyumeBridge.nativeJumpToTrackByPath(path)
+        }
     }
 
     fun scanFolder(folderPath: String) {
@@ -184,6 +204,23 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
             val list = tracksArray.toList()
             _libraryTracks.value = list
             Log.d(TAG, "Reloaded library tracks: ${list.size} tracks found")
+        }
+    }
+
+    fun reloadQueueState() {
+        val generation = queueReloadGeneration.incrementAndGet()
+        if (!_isInitialized.value) {
+            _queueTracks.value = emptyList()
+            _queueTrackIndex.value = -1
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val tracks = NatsuyumeBridge.nativeGetQueueTracks().toList()
+            val index = NatsuyumeBridge.nativeGetPlayingTrackIndex()
+            if (queueReloadGeneration.get() == generation) {
+                _queueTracks.value = tracks
+                _queueTrackIndex.value = index
+            }
         }
     }
 
@@ -232,5 +269,9 @@ object NatsuyumeEngineManager : NatsuyumeBridgeListener {
 
     override fun onLibraryChanged() {
         reloadLibraryTracks()
+    }
+
+    override fun onQueueChanged() {
+        reloadQueueState()
     }
 }

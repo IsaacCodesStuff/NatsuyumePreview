@@ -8,6 +8,7 @@ interface NatsuyumeBridgeListener {
     fun onScanningChanged(isScanning: Boolean)
     fun onScanProgressChanged(current: Int, total: Int, file: String)
     fun onLibraryChanged()
+    fun onQueueChanged()
 }
 
 object NatsuyumeBridge {
@@ -38,4 +39,7 @@ object NatsuyumeBridge {
     external fun nativeJumpToTrack(index: Int)
     external fun nativeGetTrackArtwork(path: String): ByteArray?
     external fun nativeGetAlbumArtwork(albumName: String): ByteArray?
+    external fun nativeGetQueueTracks(): Array<CoreTrack>
+    external fun nativeGetPlayingTrackIndex(): Int
+    external fun nativeJumpToTrackByPath(path: String)
 }

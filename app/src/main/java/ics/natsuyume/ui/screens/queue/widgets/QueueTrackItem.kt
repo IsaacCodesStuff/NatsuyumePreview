@@ -1,7 +1,5 @@
 package ics.natsuyume.ui.screens.queue.widgets
 
-import androidx.annotation.DrawableRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,13 +23,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ics.natsuyume.R
+import ics.natsuyume.ui.artwork.ArtworkLoader
 
 @Composable
 fun QueueTrackItem(
     title: String,
     artist: String,
     duration: String,
-    @DrawableRes artwork: Int,
+    artwork: Any? = null,
     isCurrentTrack: Boolean,
     isPlaying: Boolean,
     onClick: () -> Unit,
@@ -57,8 +56,8 @@ fun QueueTrackItem(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Image(
-            painter = painterResource(artwork),
+        ArtworkLoader(
+            artwork = artwork ?: R.drawable.albumcover,
             contentDescription = "$title artwork",
             modifier = Modifier
                 .size(48.dp)
