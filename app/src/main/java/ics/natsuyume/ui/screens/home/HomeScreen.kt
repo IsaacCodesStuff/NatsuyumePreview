@@ -186,6 +186,25 @@ fun HomeScreen() {
         }
     }
 
+    PredictiveBackHandler(
+        enabled = transitionState.currentState ||
+                transitionState.targetState
+    ) { progress ->
+        try {
+            progress.collect { backEvent ->
+                transitionState.seekTo(
+                    fraction = backEvent.progress,
+                    targetState = false
+                )
+            }
+
+            transitionState.animateTo(false)
+        } catch (e: CancellationException) {
+            transitionState.animateTo(true)
+            throw e
+        }
+    }
+
     SharedTransitionLayout {
         Box(
             modifier = Modifier
